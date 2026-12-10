@@ -6,17 +6,17 @@ import AppKit
 enum StatusItemMenu {
     private static var eventMonitor: Any?
 
-    static func install(monitor: ServerMonitor, openSettings: @escaping () -> Void) {
+    static func install(monitor: ServerMonitor, savedServers: SavedServersModel? = nil, openSettings: @escaping () -> Void) {
         guard eventMonitor == nil else { return }
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { event in
             let secondary = event.type == .rightMouseDown || event.modifierFlags.contains(.control)
             guard secondary, let button = StatusItemOpener.findButton(in: event.window?.contentView) else { return event }
-            show(from: button, monitor: monitor, openSettings: openSettings)
+            show(from: button, monitor: monitor, savedServers: savedServers, openSettings: openSettings)
             return nil
         }
     }
 
-    private static func show(from button: NSStatusBarButton, monitor: ServerMonitor, openSettings: @escaping () -> Void) {
+    private static func show(from button: NSStatusBarButton, monitor: ServerMonitor, savedServers: SavedServersModel?, openSettings: @escaping () -> Void) {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
@@ -33,6 +33,31 @@ enum StatusItemMenu {
         browser.submenu = servers
         browser.isEnabled = !monitor.servers.isEmpty
         menu.addItem(browser)
+
+        if let savedServers {
+            if !savedServers.isLoaded { savedServers.reload() }
+            if !savedServers.servers.isEmpty {
+                let savedItem = NSMenuItem(title: L10n.text("Saved servers"), action: nil, keyEquivalent: "")
+                let savedMenu = NSMenu()
+                savedMenu.autoenablesItems = false
+                for saved in savedServers.servers {
+                    if let live = savedServers.liveServer(for: saved, in: monitor) {
+                        savedMenu.addItem(ActionItem("localhost:\(String(live.port))  \(saved.name)") {
+                            Usage.record(.openBrowser)
+                            NSWorkspace.shared.open(live.url)
+                        })
+                    } else {
+                        let startItem = ActionItem(":\(String(saved.port))  \(saved.name) — \(L10n.text("Start"))") {
+                            savedServers.start(saved, monitor: monitor)
+                        }
+                        startItem.isEnabled = saved.directoryExists && !savedServers.isStarting(saved.id)
+                        savedMenu.addItem(startItem)
+                    }
+                }
+                savedItem.submenu = savedMenu
+                menu.addItem(savedItem)
+            }
+        }
 
         let cloud = CloudHandoverCenter.shared
         if cloud.phase == .inCloud {

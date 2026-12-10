@@ -104,6 +104,7 @@
 "Feedback" = "反馈";
 "Finish setup" = "完成设置";
 "Folder" = "文件夹";
+"Choose Folder" = "选择文件夹";
 "Force quit after" = "强制退出前等待";
 "Found %d %@ running" = "发现 %d 个运行中的%@";
 "Framework" = "框架";
@@ -442,3 +443,33 @@
 "Starting %@…" = "正在启动 %@…";
 "Copying %@…" = "正在复制 %@…";
 "Starting Claude…" = "正在启动 Claude…";
+
+// Saved server recipes.
+"Saved servers" = "已保存的服务器";
+"Add saved server" = "添加服务器";
+"New saved server" = "新建已保存的服务器";
+"Edit saved server" = "编辑已保存的服务器";
+"Edit saved server…" = "编辑已保存的服务器…";
+"Save server" = "保存服务器";
+"Save server…" = "保存服务器…";
+"Remove from saved servers" = "从已保存的服务器中移除";
+"Fill from running server" = "从运行中的服务器填充";
+"Folder not found" = "找不到文件夹";
+"Detected %@" = "已检测到 %@";
+"Port %d is already in use" = "端口 %d 已被占用";
+"Could not start command" = "无法启动命令";
+"Command exited before listening" = "命令在监听端口前已退出";
+"Start" = "启动";
+"Start %@" = "启动 %@";
+"Starting…" = "正在启动…";
+"Running" = "运行中";
+"Edit" = "编辑";
+"Edit…" = "编辑…";
+"Edit %@" = "编辑 %@";
+"Remove %@" = "移除 %@";
+"View log" = "查看日志";
+"Save" = "保存";
+"Retry" = "重试";
+"Runs in your login shell. Keep tokens and secrets out of the command." = "在你的登录 Shell 中运行。请勿在命令中包含令牌或密钥。";
+"Saved servers could not be read. Existing data has been preserved." = "无法读取已保存的服务器。现有数据已保留。";
+"Could not save. Your changes are still here. Try again." = "无法保存。你的更改仍在，请重试。";

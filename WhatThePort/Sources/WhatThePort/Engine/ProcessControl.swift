@@ -101,11 +101,12 @@ enum ProcessControl {
         guard !first.isEmpty else { return nil }
 
         let base = (first as NSString).lastPathComponent
-        if let shellPath = shells[base], launch.arguments.count >= 3, launch.arguments[1] == "-c" {
+        if let shellPath = shells[base], launch.arguments.count >= 3,
+           launch.arguments[1] == "-c" || launch.arguments[1] == "-lc" {
             let script = launch.arguments[2]
             guard !script.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
             let executable = first.hasPrefix("/") ? first : shellPath
-            return LaunchSpec(executable: executable, arguments: ["-c", script])
+            return LaunchSpec(executable: executable, arguments: [launch.arguments[1], script])
         }
 
         // Single-element rewritten process titles (e.g. `npm run dev -p 3000` or
@@ -133,7 +134,8 @@ enum ProcessControl {
     /// Human-readable / shell-safe command string for a launch, or nil if unsafe.
     static func shellCommand(for launch: ProcArgs) -> String? {
         guard let spec = launchSpec(for: launch) else { return nil }
-        if shells.values.contains(spec.executable), spec.arguments.count == 2, spec.arguments[0] == "-c" {
+        if shells.values.contains(spec.executable), spec.arguments.count == 2,
+           spec.arguments[0] == "-c" || spec.arguments[0] == "-lc" {
             return spec.arguments[1]
         }
         return ([spec.executable] + spec.arguments).map(Shell.quote).joined(separator: " ")

@@ -104,6 +104,7 @@
 "Feedback" = "Feedback";
 "Finish setup" = "Einrichtung abschließen";
 "Folder" = "Ordner";
+"Choose Folder" = "Ordner auswählen";
 "Force quit after" = "Beenden erzwingen nach";
 "Found %d %@ running" = "%d laufende %@ gefunden";
 "Framework" = "Framework";
@@ -442,3 +443,33 @@
 "Starting %@…" = "%@ wird gestartet…";
 "Copying %@…" = "%@ wird kopiert…";
 "Starting Claude…" = "Claude wird gestartet…";
+
+// Saved server recipes.
+"Saved servers" = "Gespeicherte Server";
+"Add saved server" = "Server hinzufügen";
+"New saved server" = "Neuer gespeicherter Server";
+"Edit saved server" = "Gespeicherten Server bearbeiten";
+"Edit saved server…" = "Gespeicherten Server bearbeiten…";
+"Save server" = "Server speichern";
+"Save server…" = "Server speichern…";
+"Remove from saved servers" = "Aus gespeicherten Servern entfernen";
+"Fill from running server" = "Von laufendem Server übernehmen";
+"Folder not found" = "Ordner nicht gefunden";
+"Detected %@" = "%@ erkannt";
+"Port %d is already in use" = "Port %d wird bereits verwendet";
+"Could not start command" = "Befehl konnte nicht gestartet werden";
+"Command exited before listening" = "Befehl wurde beendet, bevor der Port offen war";
+"Start" = "Starten";
+"Start %@" = "%@ starten";
+"Starting…" = "Wird gestartet…";
+"Running" = "Läuft";
+"Edit" = "Bearbeiten";
+"Edit…" = "Bearbeiten…";
+"Edit %@" = "%@ bearbeiten";
+"Remove %@" = "%@ entfernen";
+"View log" = "Protokoll anzeigen";
+"Save" = "Speichern";
+"Retry" = "Erneut versuchen";
+"Runs in your login shell. Keep tokens and secrets out of the command." = "Läuft in deiner Login-Shell. Keine Tokens oder Geheimnisse im Befehl speichern.";
+"Saved servers could not be read. Existing data has been preserved." = "Gespeicherte Server konnten nicht gelesen werden. Vorhandene Daten bleiben erhalten.";
+"Could not save. Your changes are still here. Try again." = "Speichern fehlgeschlagen. Deine Änderungen sind noch da. Versuche es erneut.";

@@ -104,6 +104,7 @@
 "Feedback" = "Commentaires";
 "Finish setup" = "Terminer la configuration";
 "Folder" = "Dossier";
+"Choose Folder" = "Choisir un dossier";
 "Force quit after" = "Forcer l’arrêt après";
 "Found %d %@ running" = "%d %@ en cours d’exécution";
 "Framework" = "Framework";
@@ -442,3 +443,33 @@
 "Starting %@…" = "Démarrage de %@…";
 "Copying %@…" = "Copie de %@…";
 "Starting Claude…" = "Démarrage de Claude…";
+
+// Saved server recipes.
+"Saved servers" = "Serveurs enregistrés";
+"Add saved server" = "Ajouter un serveur";
+"New saved server" = "Nouveau serveur enregistré";
+"Edit saved server" = "Modifier le serveur enregistré";
+"Edit saved server…" = "Modifier le serveur enregistré…";
+"Save server" = "Enregistrer le serveur";
+"Save server…" = "Enregistrer le serveur…";
+"Remove from saved servers" = "Retirer des serveurs enregistrés";
+"Fill from running server" = "Remplir depuis un serveur actif";
+"Folder not found" = "Dossier introuvable";
+"Detected %@" = "%@ détecté";
+"Port %d is already in use" = "Le port %d est déjà utilisé";
+"Could not start command" = "Impossible de lancer la commande";
+"Command exited before listening" = "La commande s’est arrêtée avant d’écouter";
+"Start" = "Démarrer";
+"Start %@" = "Démarrer %@";
+"Starting…" = "Démarrage…";
+"Running" = "Actif";
+"Edit" = "Modifier";
+"Edit…" = "Modifier…";
+"Edit %@" = "Modifier %@";
+"Remove %@" = "Supprimer %@";
+"View log" = "Voir le journal";
+"Save" = "Enregistrer";
+"Retry" = "Réessayer";
+"Runs in your login shell. Keep tokens and secrets out of the command." = "S’exécute dans votre shell de connexion. N’incluez aucun jeton ni secret dans la commande.";
+"Saved servers could not be read. Existing data has been preserved." = "Impossible de lire les serveurs enregistrés. Les données existantes sont conservées.";
+"Could not save. Your changes are still here. Try again." = "Impossible d’enregistrer. Vos modifications sont conservées. Réessayez.";

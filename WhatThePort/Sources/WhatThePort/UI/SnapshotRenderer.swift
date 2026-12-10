@@ -89,12 +89,16 @@ enum SnapshotRenderer {
     }
 
     @ViewBuilder private static func snapshotPage(monitor: ServerMonitor, route: PopoverRoute, cleaning: Bool) -> some View {
+        let savedServers = SavedServersModel()
+        let _ = savedServers.reload()
         switch route {
         case .servers:
-            ServersView(monitor: monitor, startCleaning: cleaning, openServer: { _ in }, openSettings: {})
+            ServersView(monitor: monitor, startCleaning: cleaning, openServer: { _ in }, openSettings: {}, savedServers: savedServers)
+        case .savedEditor:
+            SavedServerEditor(model: savedServers, monitor: monitor, back: {})
         case .detail(let port):
             if let server = monitor.server(port: port) {
-                ServerDetailView(server: server, monitor: monitor, back: {})
+                ServerDetailView(server: server, monitor: monitor, savedServers: savedServers, back: {})
             }
         }
     }

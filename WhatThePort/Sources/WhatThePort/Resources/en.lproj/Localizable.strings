@@ -104,6 +104,7 @@
 "Feedback" = "Feedback";
 "Finish setup" = "Finish setup";
 "Folder" = "Folder";
+"Choose Folder" = "Choose Folder";
 "Force quit after" = "Force quit after";
 "Found %d %@ running" = "Found %d %@ running";
 "Framework" = "Framework";
@@ -442,3 +443,33 @@
 "Starting %@…" = "Starting %@…";
 "Copying %@…" = "Copying %@…";
 "Starting Claude…" = "Starting Claude…";
+
+// Saved server recipes.
+"Saved servers" = "Saved servers";
+"Add saved server" = "Add saved server";
+"New saved server" = "New saved server";
+"Edit saved server" = "Edit saved server";
+"Edit saved server…" = "Edit saved server…";
+"Save server" = "Save server";
+"Save server…" = "Save server…";
+"Remove from saved servers" = "Remove from saved servers";
+"Fill from running server" = "Fill from running server";
+"Folder not found" = "Folder not found";
+"Detected %@" = "Detected %@";
+"Port %d is already in use" = "Port %d is already in use";
+"Could not start command" = "Could not start command";
+"Command exited before listening" = "Command exited before listening";
+"Start" = "Start";
+"Start %@" = "Start %@";
+"Starting…" = "Starting…";
+"Running" = "Running";
+"Edit" = "Edit";
+"Edit…" = "Edit…";
+"Edit %@" = "Edit %@";
+"Remove %@" = "Remove %@";
+"View log" = "View log";
+"Save" = "Save";
+"Retry" = "Retry";
+"Runs in your login shell. Keep tokens and secrets out of the command." = "Runs in your login shell. Keep tokens and secrets out of the command.";
+"Saved servers could not be read. Existing data has been preserved." = "Saved servers could not be read. Existing data has been preserved.";
+"Could not save. Your changes are still here. Try again." = "Could not save. Your changes are still here. Try again.";

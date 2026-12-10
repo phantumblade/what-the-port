@@ -84,6 +84,132 @@ enum Shell {
         if flags >= 0 { _ = fcntl(fd, F_SETFD, flags | FD_CLOEXEC) }
     }
 
+    private static let envLock = NSLock()
+    nonisolated(unsafe) private static var cachedLoginEnv: (env: [String: String], checkedAt: Date)?
+
+    /// Environment for launching user commands from the menu bar app. Apps opened
+    /// from Finder or Login Items inherit only `/usr/bin:/bin:/usr/sbin:/sbin`, so
+    /// resolve PATH from the user's shell (cached for 60s) with standard fallbacks.
+    static func loginEnvironment(fresh: Bool = false) -> [String: String] {
+        if !fresh {
+            let hit: [String: String]? = envLock.withLock {
+                if let cached = cachedLoginEnv, Date().timeIntervalSince(cached.checkedAt) < 60 { return cached.env }
+                return nil
+            }
+            if let hit { return hit }
+        }
+        let resolved = resolveLoginEnvironment()
+        envLock.withLock { cachedLoginEnv = (resolved, Date()) }
+        return resolved
+    }
+
+    private static func resolveLoginEnvironment() -> [String: String] {
+        let current = ProcessInfo.processInfo.environment
+        let fm = FileManager.default
+        let home = NSHomeDirectory()
+        let posixShells: Set<String> = ["zsh", "bash", "sh", "dash"]
+
+        let validUserShell: String? = current["SHELL"].flatMap { candidate in
+            guard candidate.hasPrefix("/"), fm.isExecutableFile(atPath: candidate) else { return nil }
+            return candidate
+        }
+        let userShellName = validUserShell.map { ($0 as NSString).lastPathComponent }
+        let posixShell: String = {
+            if let validUserShell, let userShellName, posixShells.contains(userShellName) {
+                return validUserShell
+            }
+            return "/bin/zsh"
+        }()
+
+        // Discover latest nvm Node bin if installed, plus common version-manager shims.
+        var nvmBins: [String] = []
+        let nvmVersions = home + "/.nvm/versions/node"
+        if let entries = try? fm.contentsOfDirectory(atPath: nvmVersions) {
+            for version in entries.sorted(by: { $0.localizedStandardCompare($1) == .orderedDescending }).prefix(2) {
+                let bin = "\(nvmVersions)/\(version)/bin"
+                if fm.fileExists(atPath: bin) { nvmBins.append(bin) }
+            }
+        }
+
+        let fallbackFolders = nvmBins + [
+            home + "/.local/share/mise/shims",
+            home + "/.asdf/shims",
+            home + "/.pyenv/shims",
+            home + "/.rbenv/shims",
+            home + "/.local/bin",
+            "/opt/homebrew/bin",
+            "/opt/homebrew/sbin",
+            "/usr/local/bin",
+            home + "/homebrew/bin",
+            home + "/.bun/bin",
+            home + "/Library/pnpm",
+            home + "/.volta/bin",
+            home + "/.npm-global/bin",
+            home + "/.yarn/bin",
+            home + "/.cargo/bin",
+            home + "/go/bin",
+            "/usr/bin", "/bin", "/usr/sbin", "/sbin",
+        ]
+
+        let allowedImportedKeys: Set<String> = [
+            "PATH", "LANG", "LC_ALL",
+            "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
+            "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+            "JAVA_HOME", "NVM_DIR", "FNM_DIR", "VOLTA_HOME", "PNPM_HOME", "BUN_INSTALL",
+            "GOPATH", "GOROOT", "CARGO_HOME", "RUSTUP_HOME", "PYENV_ROOT", "RBENV_ROOT",
+            "ASDF_DIR", "MISE_DATA_DIR", "DOCKER_HOST",
+        ]
+
+        var imported: [String: String] = [:]
+        // Use non-interactive login shell (-lc / fish -l -c) so background job control
+        // never stalls on /dev/tty SIGTTIN/SIGTTOU when launched from a terminal.
+        let probes: [(exe: String, args: [String])] = {
+            if let validUserShell, userShellName == "fish" {
+                return [(validUserShell, ["-l", "-c", "/usr/bin/env -0"]), (posixShell, ["-lc", "/usr/bin/env -0"])]
+            }
+            return [(posixShell, ["-lc", "/usr/bin/env -0"])]
+        }()
+
+        for probe in probes {
+            if let res = run(probe.exe, arguments: probe.args, timeout: 4), res.status == 0, !res.output.isEmpty {
+                for entry in res.output.split(separator: 0) {
+                    guard let pair = String(bytes: entry, encoding: .utf8),
+                          let eq = pair.firstIndex(of: "=") else { continue }
+                    let key = String(pair[..<eq])
+                    let value = String(pair[pair.index(after: eq)...])
+                    if allowedImportedKeys.contains(key), !value.isEmpty {
+                        imported[key] = value
+                    }
+                }
+                if imported["PATH"] != nil { break }
+            }
+        }
+
+        var pathEntries: [String] = []
+        var seen = Set<String>()
+        let discoveredPath = imported["PATH"]?.split(separator: ":").map(String.init) ?? []
+        for entry in discoveredPath + fallbackFolders where !entry.isEmpty {
+            if seen.insert(entry).inserted { pathEntries.append(entry) }
+        }
+
+        var env: [String: String] = [
+            "PATH": pathEntries.joined(separator: ":"),
+            "HOME": home,
+            "USER": NSUserName(),
+            "SHELL": validUserShell ?? posixShell,
+            "LANG": imported["LANG"] ?? current["LANG"] ?? "en_US.UTF-8",
+        ]
+        for key in allowedImportedKeys where key != "PATH" && key != "LANG" {
+            if let value = imported[key] ?? current[key], !value.isEmpty {
+                env[key] = value
+            }
+        }
+        for key in ["TMPDIR", "SSH_AUTH_SOCK"] {
+            if let value = current[key], !value.isEmpty { env[key] = value }
+        }
+        return env
+    }
+
     /// Runs a subprocess with a wall-clock timeout and `stdin = /dev/null`,
     /// draining stdout concurrently so pipe buffers never deadlock.
     static func run(_ executable: String, arguments: [String], directory: String? = nil,

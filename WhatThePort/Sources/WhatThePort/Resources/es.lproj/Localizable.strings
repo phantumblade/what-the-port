@@ -104,6 +104,7 @@
 "Feedback" = "Comentarios";
 "Finish setup" = "Finalizar configuración";
 "Folder" = "Carpeta";
+"Choose Folder" = "Elegir carpeta";
 "Force quit after" = "Forzar cierre después de";
 "Found %d %@ running" = "Se encontraron %d %@ en ejecución";
 "Framework" = "Framework";
@@ -442,3 +443,33 @@
 "Starting %@…" = "Iniciando %@…";
 "Copying %@…" = "Copiando %@…";
 "Starting Claude…" = "Iniciando Claude…";
+
+// Saved server recipes.
+"Saved servers" = "Servidores guardados";
+"Add saved server" = "Añadir servidor";
+"New saved server" = "Nuevo servidor guardado";
+"Edit saved server" = "Editar servidor guardado";
+"Edit saved server…" = "Editar servidor guardado…";
+"Save server" = "Guardar servidor";
+"Save server…" = "Guardar servidor…";
+"Remove from saved servers" = "Quitar de servidores guardados";
+"Fill from running server" = "Rellenar desde servidor activo";
+"Folder not found" = "Carpeta no encontrada";
+"Detected %@" = "%@ detectado";
+"Port %d is already in use" = "El puerto %d ya está en uso";
+"Could not start command" = "No se pudo iniciar el comando";
+"Command exited before listening" = "El comando terminó antes de escuchar";
+"Start" = "Iniciar";
+"Start %@" = "Iniciar %@";
+"Starting…" = "Iniciando…";
+"Running" = "Activo";
+"Edit" = "Editar";
+"Edit…" = "Editar…";
+"Edit %@" = "Editar %@";
+"Remove %@" = "Eliminar %@";
+"View log" = "Ver registro";
+"Save" = "Guardar";
+"Retry" = "Reintentar";
+"Runs in your login shell. Keep tokens and secrets out of the command." = "Se ejecuta en tu shell de inicio de sesión. No incluyas tokens ni secretos en el comando.";
+"Saved servers could not be read. Existing data has been preserved." = "No se pudieron leer los servidores guardados. Se han conservado los datos existentes.";
+"Could not save. Your changes are still here. Try again." = "No se pudo guardar. Tus cambios siguen aquí. Inténtalo de nuevo.";

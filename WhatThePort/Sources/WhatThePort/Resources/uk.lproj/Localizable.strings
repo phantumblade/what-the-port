@@ -104,6 +104,7 @@
 "Feedback" = "Відгук";
 "Finish setup" = "Завершити налаштування";
 "Folder" = "Папка";
+"Choose Folder" = "Вибрати папку";
 "Force quit after" = "Примусово завершувати через";
 "Found %d %@ running" = "Працює: %d %@";
 "Framework" = "Фреймворк";
@@ -442,3 +443,33 @@
 "Starting %@…" = "Запускаємо %@…";
 "Copying %@…" = "Копіюємо %@…";
 "Starting Claude…" = "Запускаємо Claude…";
+
+// Saved server recipes.
+"Saved servers" = "Збережені сервери";
+"Add saved server" = "Додати сервер";
+"New saved server" = "Новий збережений сервер";
+"Edit saved server" = "Редагувати збережений сервер";
+"Edit saved server…" = "Редагувати збережений сервер…";
+"Save server" = "Зберегти сервер";
+"Save server…" = "Зберегти сервер…";
+"Remove from saved servers" = "Прибрати зі збережених серверів";
+"Fill from running server" = "Заповнити з активного сервера";
+"Folder not found" = "Папку не знайдено";
+"Detected %@" = "Виявлено %@";
+"Port %d is already in use" = "Порт %d вже використовується";
+"Could not start command" = "Не вдалося запустити команду";
+"Command exited before listening" = "Команда завершилася до відкриття порту";
+"Start" = "Запустити";
+"Start %@" = "Запустити %@";
+"Starting…" = "Запуск…";
+"Running" = "Працює";
+"Edit" = "Редагувати";
+"Edit…" = "Редагувати…";
+"Edit %@" = "Редагувати %@";
+"Remove %@" = "Видалити %@";
+"View log" = "Переглянути журнал";
+"Save" = "Зберегти";
+"Retry" = "Повторити";
+"Runs in your login shell. Keep tokens and secrets out of the command." = "Запускається у вашій оболонці входу. Не додавайте токени чи секрети до команди.";
+"Saved servers could not be read. Existing data has been preserved." = "Не вдалося прочитати збережені сервери. Наявні дані збережено.";
+"Could not save. Your changes are still here. Try again." = "Не вдалося зберегти. Ваші зміни залишилися. Спробуйте ще раз.";

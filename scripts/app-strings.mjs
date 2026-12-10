@@ -7,6 +7,12 @@ const LANGUAGES = ['de', 'fr', 'es', 'zh-Hans', 'he', 'ja', 'uk']
 
 // Every app phrase the demo popover shows. English phrases are the keys, as in the app.
 const KEYS = [
+  'Saved servers', 'Saved', 'Add saved server', 'New saved server', 'Edit saved server',
+  'Save server', 'Remove from saved servers', 'Fill from running server',
+  'Choose Folder', 'Folder not found', 'Detected %@',
+  'Start', 'Start %@', 'Starting…', 'Running',
+  'Edit', 'Edit %@', 'Remove', 'Remove %@', 'Save',
+  'Runs in your login shell. Keep tokens and secrets out of the command.',
   'Servers', 'Clean up', 'CPU (servers)', 'CPU (all)',
   'Whole Mac. Click for servers only.', 'Dev servers, as a share of the whole Mac. Click for all.',
   'Other apps', 'Free', '%@ of %@', 'Free · %@', '%@ of RAM', '%@ of RAM · CPU %@',

@@ -104,6 +104,7 @@
 "Feedback" = "フィードバック";
 "Finish setup" = "設定を完了";
 "Folder" = "フォルダ";
+"Choose Folder" = "フォルダを選択";
 "Force quit after" = "次の時間後に強制終了";
 "Found %d %@ running" = "%d %@が稼働中";
 "Framework" = "フレームワーク";
@@ -442,3 +443,33 @@
 "Starting %@…" = "%@ を起動中…";
 "Copying %@…" = "%@ をコピー中…";
 "Starting Claude…" = "Claude を起動中…";
+
+// Saved server recipes.
+"Saved servers" = "保存済みサーバー";
+"Add saved server" = "サーバーを追加";
+"New saved server" = "新しい保存済みサーバー";
+"Edit saved server" = "保存済みサーバーを編集";
+"Edit saved server…" = "保存済みサーバーを編集…";
+"Save server" = "サーバーを保存";
+"Save server…" = "サーバーを保存…";
+"Remove from saved servers" = "保存済みサーバーから削除";
+"Fill from running server" = "実行中のサーバーから入力";
+"Folder not found" = "フォルダが見つかりません";
+"Detected %@" = "%@ を検出";
+"Port %d is already in use" = "ポート %d はすでに使用中です";
+"Could not start command" = "コマンドを起動できませんでした";
+"Command exited before listening" = "リッスン前にコマンドが終了しました";
+"Start" = "起動";
+"Start %@" = "%@ を起動";
+"Starting…" = "起動中…";
+"Running" = "実行中";
+"Edit" = "編集";
+"Edit…" = "編集…";
+"Edit %@" = "%@ を編集";
+"Remove %@" = "%@ を削除";
+"View log" = "ログを表示";
+"Save" = "保存";
+"Retry" = "再試行";
+"Runs in your login shell. Keep tokens and secrets out of the command." = "ログインシェルで実行されます。コマンドにトークンやシークレットを含めないでください。";
+"Saved servers could not be read. Existing data has been preserved." = "保存済みサーバーを読み込めませんでした。既存のデータは保持されています。";
+"Could not save. Your changes are still here. Try again." = "保存できませんでした。変更は保持されています。もう一度お試しください。";

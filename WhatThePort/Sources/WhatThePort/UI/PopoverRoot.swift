@@ -3,10 +3,12 @@ import SwiftUI
 enum PopoverRoute: Equatable {
     case servers
     case detail(port: Int)
+    case savedEditor
 }
 
 struct PopoverRoot: View {
     @ObservedObject var monitor: ServerMonitor
+    var savedServers: SavedServersModel? = nil
     @State var route: PopoverRoute = .servers
     /// Snapshot mode uses this to render the Clean up state.
     var startCleaning = false
@@ -17,15 +19,46 @@ struct PopoverRoot: View {
         Group {
             switch route {
             case .servers:
-                ServersView(monitor: monitor,
-                            startCleaning: startCleaning,
-                            openServer: { server in navigate(to: .detail(port: server.port)) },
-                            openSettings: openSettings)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+                ServersView(
+                    monitor: monitor,
+                    startCleaning: startCleaning,
+                    openServer: { server in navigate(to: .detail(port: server.port)) },
+                    openSettings: openSettings,
+                    savedServers: savedServers,
+                    addSaved: { running in
+                        savedServers?.beginAdd(from: running)
+                        navigate(to: .savedEditor)
+                    },
+                    editSaved: { saved in
+                        savedServers?.beginEdit(saved)
+                        navigate(to: .savedEditor)
+                    }
+                )
+                .transition(.move(edge: .leading).combined(with: .opacity))
+            case .savedEditor:
+                if let savedServers {
+                    SavedServerEditor(model: savedServers, monitor: monitor, back: { navigate(to: .servers) })
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                } else {
+                    Color.clear.frame(height: 1).onAppear { navigate(to: .servers) }
+                }
             case .detail(let port):
                 if let server = monitor.server(port: port) {
-                    ServerDetailView(server: server, monitor: monitor, back: { navigate(to: .servers) })
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                    ServerDetailView(
+                        server: server,
+                        monitor: monitor,
+                        savedServers: savedServers,
+                        editSaved: { saved in
+                            savedServers?.beginEdit(saved)
+                            navigate(to: .savedEditor)
+                        },
+                        saveServerInEditor: { running in
+                            savedServers?.beginAdd(from: running)
+                            navigate(to: .savedEditor)
+                        },
+                        back: { navigate(to: .servers) }
+                    )
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
                 } else {
                     // The server went away while we were looking at it.
                     Color.clear.frame(height: 1).onAppear { navigate(to: .servers) }
@@ -38,6 +71,18 @@ struct PopoverRoot: View {
         .background(PopoverWindowFitter(height: contentHeight))
         .onDisappear { monitor.isWatched = false }
         .onAppear {
+            if let savedServers {
+                let targetMonitor = monitor
+                savedServers.onPortsChanged = { [weak targetMonitor] ports in
+                    targetMonitor?.savedPorts = ports
+                    targetMonitor?.requestScan()
+                }
+                if !savedServers.isLoaded {
+                    savedServers.reload()
+                } else {
+                    monitor.savedPorts = Set(savedServers.servers.map(\.port))
+                }
+            }
             monitor.isWatched = true
             monitor.start()
             Usage.record(.popover)
@@ -53,6 +98,7 @@ struct PopoverRoot: View {
     }
 
     private func navigate(to newRoute: PopoverRoute) {
+        savedServers?.clearSaveError()
         if case .detail = newRoute { Usage.record(.details) }
         withAnimation(.snappy(duration: 0.22)) { route = newRoute }
     }

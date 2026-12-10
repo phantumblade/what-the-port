@@ -759,4 +759,26 @@ struct ScanEngineTests {
         #expect(rows.map(\.port) == [3000], "docker-proxy must stay hidden when showContainers is false")
         #expect(rows[0].isProtected, "A server supervising a protected database child must be protected")
     }
+
+    @MainActor @Test func savedPortsAndTrackedRootsExposeCompiledRustGoAndLowPortListeners() {
+        let f = Fixture()
+        f.config.allowlist = ServerMonitor.defaultAllowlist
+        // 1. `cargo run` spawning a compiled crate binary `my-api` on saved port 8080.
+        f.process(30, name: "cargo")
+        f.process(31, parent: 30, name: "my-api")
+        f.listen(31, port: 8080)
+
+        // 2. Hugo or custom binary on port 1313 (< minPort 3000) launched from Saved Servers (`trackedRoots`).
+        f.process(40, name: "zsh")
+        f.process(41, parent: 40, name: "hugo")
+        f.listen(41, port: 1313)
+
+        // Without savedPorts / trackedRoots, neither non-allowlisted binary appears.
+        #expect(f.scan().isEmpty)
+
+        f.config.savedPorts = [8080]
+        f.config.trackedRoots = [40: f.processes[40]!.startTime]
+        let rows = f.scan()
+        #expect(Set(rows.map(\.port)) == Set([1313, 8080]))
+    }
 }
