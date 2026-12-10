@@ -6,11 +6,15 @@ struct ServerDetailView: View {
     @ObservedObject var monitor: ServerMonitor
     @ObservedObject var github: GitHubLookup
     var savedServers: SavedServersModel?
+    var isRestarting = false
+    var onRestart: ((Server) -> Void)?
     var editSaved: (SavedServer) -> Void
     var saveServerInEditor: (Server) -> Void
     let back: () -> Void
 
     init(server: Server, monitor: ServerMonitor, savedServers: SavedServersModel? = nil,
+         isRestarting: Bool = false,
+         onRestart: ((Server) -> Void)? = nil,
          editSaved: @escaping (SavedServer) -> Void = { _ in },
          saveServerInEditor: @escaping (Server) -> Void = { _ in },
          back: @escaping () -> Void) {
@@ -18,15 +22,23 @@ struct ServerDetailView: View {
         self.monitor = monitor
         self.github = monitor.github
         self.savedServers = savedServers
+        self.isRestarting = isRestarting
+        self.onRestart = onRestart
         self.editSaved = editSaved
         self.saveServerInEditor = saveServerInEditor
         self.back = back
+        _infoExpanded = State(initialValue: UserDefaults.standard.bool(forKey: "detail.infoExpanded"))
+        _processesExpanded = State(initialValue: UserDefaults.standard.bool(forKey: "detail.processesExpanded"))
     }
 
-    @AppStorage("detail.infoExpanded") private var infoExpanded = false
-    @AppStorage("detail.processesExpanded") private var processesExpanded = false
+    @State private var infoExpanded: Bool
+    @State private var processesExpanded: Bool
     /// Shared between both charts so hovering one scrubs the other.
     @State private var hoverTime: Date?
+    @State private var isEditingTitle = false
+    @State private var titleDraft = ""
+    @State private var isHoveringTitle = false
+    @FocusState private var isTitleFocused: Bool
 
     var body: some View {
         let status = monitor.status(of: server)
@@ -47,14 +59,104 @@ struct ServerDetailView: View {
     // MARK: - Header
 
     private func header(status: ServerStatus) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            PageHeader(title: server.project.name, back: back)
+        let savedMatch = savedServers?.matching(server)
+        let headerTitle = savedServers?.customName(for: server) ?? server.project.name
+        let canRename = savedServers != nil && server.container == nil
+        return VStack(alignment: .leading, spacing: 10) {
+            if isEditingTitle {
+                ZStack {
+                    TextField(L10n.text("Name"), text: $titleDraft)
+                        .labelsHidden()
+                        .textFieldStyle(.plain)
+                        .font(Theme.bodyMedium)
+                        .foregroundStyle(Theme.text1)
+                        .multilineTextAlignment(.center)
+                        .focused($isTitleFocused)
+                        .padding(.horizontal, 8)
+                        .frame(height: 22)
+                        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .padding(.horizontal, 36)
+                        .onSubmit { commitTitleRename(savedMatch: savedMatch) }
+                        .onExitCommand { isEditingTitle = false }
+                    HStack {
+                        Button {
+                            isEditingTitle = false
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.text2)
+                                .frame(width: 20, height: 20)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                        Button {
+                            commitTitleRename(savedMatch: savedMatch)
+                        } label: {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Theme.text1)
+                                .frame(width: 20, height: 20)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.leading, -4)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
+                .onAppear { isTitleFocused = true }
+            } else {
+                ZStack {
+                    HStack(spacing: 5) {
+                        Text(headerTitle)
+                            .font(Theme.bodyMedium)
+                            .foregroundStyle(Theme.text1)
+                            .lineLimit(1)
+                        if canRename && isHoveringTitle {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(Theme.text3)
+                                .transition(.opacity)
+                        }
+                    }
+                    .padding(.horizontal, 28)
+                    .contentShape(Rectangle())
+                    .onHover { hovering in
+                        withAnimation(.easeOut(duration: 0.12)) { isHoveringTitle = hovering }
+                    }
+                    .onTapGesture {
+                        guard canRename else { return }
+                        titleDraft = headerTitle
+                        isEditingTitle = true
+                    }
+                    .help(canRename ? L10n.text("Rename") : headerTitle)
+
+                    HStack {
+                        Button(action: back) {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.text2)
+                                .frame(width: 20, height: 20)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .keyboardShortcut(.cancelAction)
+                        Spacer()
+                    }
+                    .padding(.leading, -4)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
+            }
             HStack {
                 PortLabel(port: server.port, status: status, color: Theme.portColor(at: monitor.colorIndex(for: server.port)), large: true,
-                          shimmering: server.agent?.isWorking == true)
+                          shimmering: isRestarting || server.agent?.isWorking == true)
                 Spacer()
                 HStack(spacing: 10) {
-                    if server.isPaused {
+                    if isRestarting {
+                        Text(L10n.text("Restarting…")).font(Theme.body).foregroundStyle(Theme.text2)
+                    } else if server.isPaused {
                         Text(L10n.text("Paused")).font(Theme.body).foregroundStyle(Theme.text3)
                     } else if let uptime = server.uptime {
                         // Longer translations don't fit beside three buttons.
@@ -67,25 +169,30 @@ struct ServerDetailView: View {
                     }
                     HStack(spacing: 6) {
                         if server.container == nil, let savedServers {
-                            let saved = savedServers.matching(server)
                             IconButton(
-                                systemName: saved != nil ? "bookmark.fill" : "bookmark",
-                                help: L10n.text(saved != nil ? "Remove from saved servers" : "Save server")
+                                systemName: savedMatch != nil ? "bookmark.fill" : "bookmark",
+                                help: L10n.text(savedMatch != nil ? "Remove from saved servers" : "Save server")
                             ) {
                                 if savedServers.toggleBookmark(for: server) == .needsEditor {
                                     saveServerInEditor(server)
                                 }
                             }
+                            .disabled(isRestarting)
                         }
                         IconButton(systemName: "arrow.clockwise", help: restartHelp) {
-                            Usage.record(.restart)
-                            monitor.restart(server)
+                            if let onRestart {
+                                onRestart(server)
+                            } else {
+                                Usage.record(.restart)
+                                monitor.restart(server)
+                            }
                         }
-                        .disabled(!monitor.canRestart(server))
+                        .disabled(isRestarting || !monitor.canRestart(server))
                         IconButton(systemName: server.isPaused ? "play.fill" : "pause.fill", help: L10n.text(server.isPaused ? "Resume" : "Pause")) {
                             if !server.isPaused { Usage.record(.pause) }
                             monitor.togglePause(server)
                         }
+                        .disabled(isRestarting)
                         IconButton(systemName: "stop.fill", tint: Theme.softRed, background: Theme.red.opacity(0.14), help: stopHelp) {
                             Usage.record(.stop)
                             monitor.stop(server)
@@ -117,27 +224,39 @@ struct ServerDetailView: View {
             let primary = primaryRows
             let secondary = secondaryRows
             ForEach(Array(primary.enumerated()), id: \.offset) { _, row in row }
-            if infoExpanded {
-                ForEach(Array(secondary.enumerated()), id: \.offset) { _, row in row }
-            }
             if !secondary.isEmpty {
+                CollapsibleSection(expanded: infoExpanded) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(secondary.enumerated()), id: \.offset) { _, row in row }
+                    }
+                }
                 HStack(spacing: 12) {
-                    Spacer().frame(width: L10n.language == .english ? 64 : 90)
+                    Spacer().frame(width: L10n.language == .english ? 78 : 104)
                     Disclosure(title: infoExpanded ? L10n.text("Less") : L10n.format("%d more", secondary.count), expanded: infoExpanded) {
-                        withAnimation(.snappy(duration: 0.2)) { infoExpanded.toggle() }
+                        withAnimation(.snappy(duration: 0.22)) { infoExpanded.toggle() }
+                        UserDefaults.standard.set(infoExpanded, forKey: "detail.infoExpanded")
                     }
                 }
                 .frame(height: 30)
             }
         }
+        .clipped()
         .padding(.horizontal, Theme.inset)
         .padding(.vertical, 6)
+    }
+
+    private var primaryIncludesFolder: Bool {
+        var count = 0
+        if server.container != nil { count += 1 }
+        if server.agent != nil { count += 1 }
+        if server.project.branch != nil { count += 1 }
+        return count < 2 && folderText != nil
     }
 
     private var primaryRows: [InfoRow] {
         var rows: [InfoRow] = []
         if let container = server.container {
-            rows.append(InfoRow(label: L10n.text("Container"), tooltip: "\(container.runtime.name) · \(container.name)") {
+            rows.append(InfoRow(icon: "shippingbox", label: L10n.text("Container"), tooltip: "\(container.runtime.name) · \(container.name)") {
                 HStack(spacing: 6) {
                     ServiceGlyph(service: container.service, color: Theme.text1.opacity(0.75))
                     Text("\(container.runtime.name) · \(container.name)").font(Theme.body).foregroundStyle(Theme.text1)
@@ -147,13 +266,13 @@ struct ServerDetailView: View {
         if let agent = server.agent {
             // The menu label can swallow the spinner's own tooltip, so the row says it too.
             let tooltip = [agent.title, agent.isWorking ? agent.workingText : nil].compactMap { $0 }.joined(separator: "\n")
-            rows.append(InfoRow(label: L10n.text("Session"), tooltip: tooltip.isEmpty ? nil : tooltip) { SessionValue(session: agent, server: server) })
+            rows.append(InfoRow(icon: "sparkles", label: L10n.text("Session"), tooltip: tooltip.isEmpty ? nil : tooltip) { SessionValue(session: agent, server: server) })
         }
         if let branch = server.project.branch {
-            rows.append(InfoRow(label: L10n.text("Branch"), tooltip: branch) { Text(branch).font(Theme.body).foregroundStyle(Theme.text1) })
+            rows.append(InfoRow(icon: "arrow.triangle.branch", label: L10n.text("Branch"), tooltip: branch) { Text(branch).font(Theme.body).foregroundStyle(Theme.text1) })
         }
         if rows.count < 2, let folder = folderText {
-            rows.append(InfoRow(label: L10n.text("Folder"), tooltip: server.cwd) { Text(folder).font(Theme.mono).foregroundStyle(Theme.text2) })
+            rows.append(InfoRow(icon: "folder", label: L10n.text("Folder"), tooltip: server.cwd) { Text(folder).font(Theme.mono).foregroundStyle(Theme.text2) })
         }
         return rows
     }
@@ -161,28 +280,28 @@ struct ServerDetailView: View {
     private var secondaryRows: [InfoRow] {
         var rows: [InfoRow] = []
         if let workspace = server.conductorWorkspace {
-            rows.append(InfoRow(label: L10n.text("Workspace"), tooltip: "Conductor · \(workspace)") { Text("Conductor · \(workspace)").font(Theme.body).foregroundStyle(Theme.text2) })
+            rows.append(InfoRow(icon: "rectangle.3.group", label: L10n.text("Workspace"), tooltip: "Conductor · \(workspace)") { Text("Conductor · \(workspace)").font(Theme.body).foregroundStyle(Theme.text2) })
         }
         if let workspace = server.paneWorkspace {
-            rows.append(InfoRow(label: L10n.text("Workspace"), tooltip: "Pane · \(workspace.name)") { Text("Pane · \(workspace.name)").font(Theme.body).foregroundStyle(Theme.text2) })
+            rows.append(InfoRow(icon: "rectangle.3.group", label: L10n.text("Workspace"), tooltip: "Pane · \(workspace.name)") { Text("Pane · \(workspace.name)").font(Theme.body).foregroundStyle(Theme.text2) })
         }
-        if server.agent != nil || server.project.branch != nil, let folder = folderText {
-            rows.append(InfoRow(label: L10n.text("Folder"), tooltip: server.cwd) { Text(folder).font(Theme.mono).foregroundStyle(Theme.text2) })
+        if !primaryIncludesFolder, let folder = folderText {
+            rows.append(InfoRow(icon: "folder", label: L10n.text("Folder"), tooltip: server.cwd) { Text(folder).font(Theme.mono).foregroundStyle(Theme.text2) })
         }
         if let container = server.container {
-            rows.append(InfoRow(label: L10n.text("Image"), tooltip: container.image) { Text(container.image).font(Theme.mono).foregroundStyle(Theme.text2) })
+            rows.append(InfoRow(icon: "cube", label: L10n.text("Image"), tooltip: container.image) { Text(container.image).font(Theme.mono).foregroundStyle(Theme.text2) })
         }
         if let framework = server.project.framework {
-            rows.append(InfoRow(label: L10n.text("Framework"), tooltip: framework) { Text(framework).font(Theme.body).foregroundStyle(Theme.text2) })
+            rows.append(InfoRow(icon: "square.stack.3d.up", label: L10n.text("Framework"), tooltip: framework) { Text(framework).font(Theme.body).foregroundStyle(Theme.text2) })
         }
         if let command = server.command {
-            rows.append(InfoRow(label: L10n.text("Command"), tooltip: command) { Text(command).font(Theme.mono).foregroundStyle(Theme.text2) })
+            rows.append(InfoRow(icon: "terminal", label: L10n.text("Command"), tooltip: command) { Text(command).font(Theme.mono).foregroundStyle(Theme.text2) })
         }
         if let started = server.startedAt {
-            rows.append(InfoRow(label: L10n.text("Started")) { Text(L10n.time(started)).font(Theme.mono).foregroundStyle(Theme.text2) })
+            rows.append(InfoRow(icon: "clock", label: L10n.text("Started")) { Text(L10n.time(started)).font(Theme.mono).foregroundStyle(Theme.text2) })
         }
         if let pr = github.result(for: server)?.pullRequest {
-            rows.append(InfoRow(label: L10n.text("Pull request"), tooltip: "#\(pr.number) \(pr.title)") {
+            rows.append(InfoRow(icon: "arrow.triangle.pull", label: L10n.text("Pull request"), tooltip: "#\(pr.number) \(pr.title)") {
                 Link(destination: pr.url) {
                     HStack(spacing: 6) {
                         Text("#\(pr.number)").font(Theme.mono).foregroundStyle(Theme.text1)
@@ -195,10 +314,10 @@ struct ServerDetailView: View {
             })
         }
         if let agent = server.agent {
-            rows.append(InfoRow(label: L10n.text("Session ID"), tooltip: agent.id) { Text(agent.id).font(Theme.mono).foregroundStyle(Theme.text2) })
+            rows.append(InfoRow(icon: "number", label: L10n.text("Session ID"), tooltip: agent.id) { Text(agent.id).font(Theme.mono).foregroundStyle(Theme.text2) })
         }
         if !server.addresses.isEmpty {
-            rows.append(InfoRow(label: L10n.text("Address"), tooltip: server.addresses.joined(separator: " · ")) { Text(server.addresses.joined(separator: " · ")).font(Theme.mono).foregroundStyle(Theme.text2) })
+            rows.append(InfoRow(icon: "network", label: L10n.text("Address"), tooltip: server.addresses.joined(separator: " · ")) { Text(server.addresses.joined(separator: " · ")).font(Theme.mono).foregroundStyle(Theme.text2) })
         }
         return rows
     }
@@ -242,16 +361,18 @@ struct ServerDetailView: View {
     }
 
     private var processTree: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.snappy(duration: 0.2)) { processesExpanded.toggle() }
+                withAnimation(.snappy(duration: 0.22)) { processesExpanded.toggle() }
+                UserDefaults.standard.set(processesExpanded, forKey: "detail.processesExpanded")
             } label: {
                 HStack {
                     HStack(spacing: 4) {
                         Text(L10n.text("Processes")).font(Theme.body).foregroundStyle(Theme.text2)
-                        Image(systemName: processesExpanded ? "chevron.down" : "chevron.right")
+                        Image(systemName: "chevron.right")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(Theme.text3)
+                            .rotationEffect(.degrees(processesExpanded ? 90 : 0))
                     }
                     Spacer()
                     Text("\(server.processes.count) · \(Format.bytesString(server.memory))")
@@ -262,32 +383,43 @@ struct ServerDetailView: View {
             }
             .buttonStyle(.plain)
 
-            if processesExpanded {
-                let largest = max(server.processes.map(\.memory).max() ?? 1, 1)
-                VStack(spacing: 5) {
+            CollapsibleSection(expanded: processesExpanded) {
+                let totalMemory = max(server.memory, 1)
+                let portColor = Theme.portColor(at: monitor.colorIndex(for: server.port))
+                VStack(spacing: 6) {
                     ForEach(server.processes) { process in
-                        HStack(spacing: 0) {
+                        let share = min(max(Double(process.memory) / Double(totalMemory), 0), 1)
+                        let pct = Int((share * 100).rounded())
+                        let isMain = process.pid == server.pid || share >= 0.5
+                        HStack(spacing: 8) {
                             Text((process.depth > 0 ? String(repeating: "  ", count: process.depth - 1) + "└ " : "") + process.name)
                                 .font(Theme.mono)
-                                .foregroundStyle(process.pid == server.pid ? Theme.text1 : Theme.text1.opacity(0.8))
+                                .foregroundStyle(isMain ? Theme.text1 : Theme.text1.opacity(0.8))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
-                                .help(process.name)
-                            Spacer(minLength: 8)
-                            Text(String(process.pid)).font(Theme.monoCaption).foregroundStyle(Theme.text3)
-                                .frame(width: 52, alignment: .leading)
-                            Capsule().fill(Theme.fill).frame(width: 64, height: 4)
+                            Spacer(minLength: 4)
+                            Text(pct < 1 && process.memory > 0 ? "<1%" : "\(pct)%")
+                                .font(Theme.monoCaption)
+                                .foregroundStyle(Theme.text3)
+                                .frame(width: 30, alignment: .trailing)
+                            Capsule().fill(Theme.fill).frame(width: 56, height: 4)
                                 .overlay(alignment: .leading) {
-                                    Capsule().fill(Theme.text1.opacity(process.pid == server.pid ? 0.75 : 0.45))
-                                        .frame(width: max(64 * CGFloat(process.memory) / CGFloat(largest), 3), height: 4)
+                                    Capsule().fill(isMain ? portColor : Theme.text1.opacity(0.45))
+                                        .frame(width: max(56 * CGFloat(share), 3), height: 4)
                                 }
                             Text(Format.bytesString(process.memory))
                                 .font(Theme.mono)
-                                .foregroundStyle(Theme.text1.opacity(0.85))
-                                .frame(width: 70, alignment: .trailing)
+                                .foregroundStyle(isMain ? Theme.text1 : Theme.text1.opacity(0.85))
+                                .frame(width: 68, alignment: .trailing)
+                        }
+                        .help("\(process.name) · PID \(process.pid) · \(Format.bytesString(process.memory))")
+                        .contextMenu {
+                            Button(L10n.text("Copy PID")) { copy(String(process.pid)) }
+                            Button(L10n.text("Copy process name")) { copy(process.name) }
                         }
                     }
                 }
+                .padding(.top, 8)
             }
         }
         .padding(EdgeInsets(top: 14, leading: Theme.inset, bottom: 14, trailing: Theme.inset))
@@ -364,17 +496,26 @@ struct ServerDetailView: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(string, forType: .string)
     }
+
+    private func commitTitleRename(savedMatch: SavedServer?) {
+        let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        isEditingTitle = false
+        guard !trimmed.isEmpty, let savedServers else { return }
+        _ = savedServers.rename(server: server, to: trimmed)
+    }
 }
 
 // MARK: - Info rows
 
 struct InfoRow: View {
+    let icon: String?
     let label: String
     let tooltip: String?
     let value: AnyView
 
     /// `tooltip` shows the full value on hover, for anything that can truncate.
-    init<V: View>(label: String, tooltip: String? = nil, @ViewBuilder value: () -> V) {
+    init<V: View>(icon: String? = nil, label: String, tooltip: String? = nil, @ViewBuilder value: () -> V) {
+        self.icon = icon
         self.label = label
         self.tooltip = tooltip
         self.value = AnyView(value())
@@ -382,9 +523,17 @@ struct InfoRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(label).font(Theme.caption).foregroundStyle(Theme.text3)
-                .frame(width: L10n.language == .english ? 64 : 90, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Theme.text3)
+                        .frame(width: 12, alignment: .center)
+                }
+                Text(label).font(Theme.caption).foregroundStyle(Theme.text3)
+            }
+            .frame(width: L10n.language == .english ? 78 : 104, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
             value.lineLimit(1).truncationMode(.middle)
                 .environment(\.layoutDirection, .leftToRight)
                 .help(tooltip ?? "")
@@ -600,6 +749,14 @@ enum ChartHover {
     }
 
     static func timestamp(_ date: Date) -> String {
-        date.formatted(date: .omitted, time: .standard)
+        switch L10n.timeFormat {
+        case .twentyFourHour:
+            return date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().second().locale(Locale(identifier: "en_GB")))
+        case .twelveHour:
+            return date.formatted(.dateTime.hour().minute().second().locale(Locale(identifier: "en_US")))
+        case .system:
+            let locale = L10n.language == .system ? Locale.current : L10n.locale
+            return date.formatted(.dateTime.hour().minute().second().locale(locale))
+        }
     }
 }

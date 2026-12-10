@@ -1,13 +1,13 @@
 ---
 title: Change WhatThePort’s app language
-description: Choose English, German, French, Spanish, Simplified Chinese, Hebrew, Japanese or Ukrainian during setup, in Settings, or from the terminal.
+description: Choose English, German, French, Spanish, Italian, Simplified Chinese, Hebrew, Japanese or Ukrainian during setup, in Settings, or from the terminal.
 published: 2026-09-28
 updated: 2026-09-28
 order: 10
-keywords: WhatThePort language, translations, Japanese, Ukrainian, German, French, Chinese, Hebrew, Spanish, macOS language
+keywords: WhatThePort language, translations, Italian, Japanese, Ukrainian, German, French, Chinese, Hebrew, Spanish, macOS language
 ---
 
-WhatThePort’s native Mac interface is available in eight languages:
+WhatThePort’s native Mac interface is available in nine languages:
 
 | Language | Name in the picker | Code |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ WhatThePort’s native Mac interface is available in eight languages:
 | German | Deutsch | `de` |
 | French | Français | `fr` |
 | Spanish | Español | `es` |
+| Italian | Italiano | `it` |
 | Simplified Chinese | 简体中文 | `zh-Hans` |
 | Hebrew | עברית | `he` |
 | Japanese | 日本語 | `ja` |

@@ -29,6 +29,7 @@ final class SavedServersModel {
     }
 
     private(set) var servers: [SavedServer] = []
+    private(set) var customNames: [String: String] = [:]
     private(set) var isLoaded = false
     private(set) var error: Failure?
     private(set) var runStates: [UUID: RunState] = [:]
@@ -45,6 +46,7 @@ final class SavedServersModel {
 
     init(store: SavedServerStore = SavedServerStore()) {
         self.store = store
+        self.customNames = store.loadCustomNames()
     }
 
     var editingServer: SavedServer? {
@@ -53,6 +55,7 @@ final class SavedServersModel {
     }
 
     func reload() {
+        customNames = store.loadCustomNames()
         do {
             servers = try store.load()
             isLoaded = true
@@ -70,7 +73,11 @@ final class SavedServersModel {
         clearSaveError()
         editingID = nil
         if let running {
-            draft = SavedServerDraft.from(runningServer: running)
+            var candidate = SavedServerDraft.from(runningServer: running)
+            if let custom = customName(for: running) {
+                candidate.name = custom
+            }
+            draft = candidate
         } else {
             draft = SavedServerDraft()
         }
@@ -112,8 +119,10 @@ final class SavedServersModel {
     @discardableResult
     func update(id: UUID, with draft: SavedServerDraft) -> Bool {
         guard isLoaded, draft.isValid else { return false }
+        let updated = draft.server(id: id)
         do {
-            try store.update(draft.server(id: id))
+            try store.update(updated)
+            store.setCustomName(updated.name, forKey: Self.customNameKey(port: updated.port, directory: updated.standardizedDirectory))
             runStates.removeValue(forKey: id)
             reload()
             return isLoaded
@@ -128,6 +137,9 @@ final class SavedServersModel {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isLoaded, !trimmed.isEmpty else { return false }
         do {
+            if let existing = servers.first(where: { $0.id == id }) {
+                store.setCustomName(trimmed, forKey: Self.customNameKey(port: existing.port, directory: existing.standardizedDirectory))
+            }
             try store.rename(id: id, to: trimmed)
             reload()
             return isLoaded
@@ -135,6 +147,21 @@ final class SavedServersModel {
             self.error = .save
             return false
         }
+    }
+
+    @discardableResult
+    func rename(server: Server, to name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard server.container == nil, !trimmed.isEmpty else { return false }
+        if !isLoaded { reload() }
+        if let key = Self.customNameKey(for: server) {
+            store.setCustomName(trimmed, forKey: key)
+            customNames[key] = trimmed
+        }
+        if let saved = matching(server) {
+            return rename(id: saved.id, to: trimmed)
+        }
+        return true
     }
 
     @discardableResult
@@ -167,6 +194,43 @@ final class SavedServersModel {
     }
 
     // MARK: - Matching & bookmarking running servers
+
+    func customName(for server: Server) -> String? {
+        guard server.container == nil else { return nil }
+        if let saved = matching(server) {
+            return saved.name
+        }
+        for dir in Self.candidateDirectories(for: server) {
+            if let name = customNames[Self.customNameKey(port: server.port, directory: dir)] {
+                return name
+            }
+        }
+        if let cwd = server.cwd.map(Self.standardizePath) {
+            let prefix = "\(server.port)|"
+            for (key, name) in customNames where key.hasPrefix(prefix) {
+                let target = String(key.dropFirst(prefix.count))
+                guard target != "/", target != Self.homeStandardized else { continue }
+                if cwd.hasPrefix(target + "/") { return name }
+            }
+        }
+        return nil
+    }
+
+    private static func customNameKey(port: Int, directory: String) -> String {
+        "\(port)|\(directory)"
+    }
+
+    private static func customNameKey(for server: Server) -> String? {
+        guard let dir = candidateDirectories(for: server).first else { return nil }
+        return customNameKey(port: server.port, directory: dir)
+    }
+
+    private static func candidateDirectories(for server: Server) -> [String] {
+        [server.project.root, server.launchDirectory, server.cwd]
+            .compactMap { $0 }
+            .map(standardizePath)
+            .filter { !$0.isEmpty }
+    }
 
     func matching(_ server: Server) -> SavedServer? {
         guard server.container == nil else { return nil }
@@ -216,7 +280,10 @@ final class SavedServersModel {
         if let existing = matching(server) {
             return remove(id: existing.id) ? .removed : .needsEditor
         }
-        let candidate = SavedServerDraft.from(runningServer: server)
+        var candidate = SavedServerDraft.from(runningServer: server)
+        if let custom = customName(for: server) {
+            candidate.name = custom
+        }
         if candidate.isValid, candidate.hasVerifiedCommand, !SavedServerDraft.looksSensitive(candidate.command) {
             let previousIDs = Set(servers.map(\.id))
             if add(candidate), let created = servers.first(where: { !previousIDs.contains($0.id) }) {

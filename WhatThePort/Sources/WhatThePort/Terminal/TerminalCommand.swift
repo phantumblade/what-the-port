@@ -51,7 +51,7 @@ enum TerminalCommand {
       wtp list --json   Print servers as JSON
       wtp --version     Print the version
       wtp language      Show the macOS app language
-      wtp language de   Set the app language (system, en, de, fr, es, zh-Hans, he, ja, uk)
+      wtp language de   Set the app language (system, en, de, fr, es, it, zh-Hans, he, ja, uk)
 
     The terminal interface and JSON remain English. App language changes apply immediately.
 
@@ -70,7 +70,7 @@ enum TerminalCommand {
     private static func configureLanguage(_ arguments: [String]) -> Never {
         guard arguments.count <= 1,
               arguments.first == nil || InterfaceLanguage(rawValue: arguments[0]) != nil else {
-            fputs("wtp: language must be one of system, en, de, fr, es, zh-Hans, he, ja, uk\n", stderr)
+            fputs("wtp: language must be one of system, en, de, fr, es, it, zh-Hans, he, ja, uk\n", stderr)
             exit(64)
         }
         if let value = arguments.first {

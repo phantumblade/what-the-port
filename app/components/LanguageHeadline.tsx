@@ -13,6 +13,7 @@ const HEADLINES: { language: AppLanguageCode; text: string }[] = [
   { language: 'zh-Hans', text: '你的语言。' },
   { language: 'he', text: 'השפה שלך.' },
   { language: 'es', text: 'Tu idioma.' },
+  { language: 'it', text: 'La tua lingua.' },
 ]
 
 // The headline's current language, shared with the Languages section's popover.

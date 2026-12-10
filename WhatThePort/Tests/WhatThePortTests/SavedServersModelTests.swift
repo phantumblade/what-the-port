@@ -287,4 +287,43 @@ struct SavedServersModelTests {
             #expect(defaults.object(forKey: SavedServerStore.storageKey) == nil)
         }
     }
+
+    @Test func customNamePersistsAcrossBookmarkRemoval() throws {
+        let tempRoot = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("wtp-rename-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let server = Server(
+            port: 3000, pid: 301, rootPid: 301, processName: "node",
+            addresses: ["127.0.0.1"], cwd: tempRoot.path, cwdExists: true,
+            command: "npm run dev",
+            launch: ProcArgs(executablePath: "/usr/local/bin/node", arguments: ["npm", "run", "dev"], environment: [:]),
+            launchDirectory: tempRoot.path, startedAt: Date(),
+            project: ProjectInfo(name: "cali.so", root: tempRoot.path),
+            processes: [], processStarts: [:], pauseTargets: [:],
+            memory: 100, cpu: 0, connections: 0, history: [], lastActive: Date(),
+            isProtected: false, isPaused: false
+        )
+
+        try withModel { model, _ in
+            model.reload()
+            #expect(model.rename(server: server, to: "Portfolio"))
+            #expect(model.servers.isEmpty)
+            #expect(model.customName(for: server) == "Portfolio")
+
+            guard case .saved(let savedID) = model.toggleBookmark(for: server) else {
+                Issue.record("Expected bookmark to save")
+                return
+            }
+            #expect(model.servers.first(where: { $0.id == savedID })?.name == "Portfolio")
+
+            #expect(model.rename(server: server, to: "Portfolio Live"))
+            #expect(model.servers.first(where: { $0.id == savedID })?.name == "Portfolio Live")
+
+            #expect(model.toggleBookmark(for: server) == .removed)
+            #expect(model.servers.isEmpty)
+            #expect(model.customName(for: server) == "Portfolio Live")
+        }
+    }
 }

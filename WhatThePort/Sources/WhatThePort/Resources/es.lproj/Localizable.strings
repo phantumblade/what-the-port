@@ -462,7 +462,11 @@
 "Start" = "Iniciar";
 "Start %@" = "Iniciar %@";
 "Starting…" = "Iniciando…";
+"Restarting…" = "Reiniciando…";
 "Running" = "Activo";
+"%d running" = "%d activo(s)";
+"Copy PID" = "Copiar PID";
+"Copy process name" = "Copiar nombre del proceso";
 "Edit" = "Editar";
 "Edit…" = "Editar…";
 "Edit %@" = "Editar %@";
@@ -473,3 +477,11 @@
 "Runs in your login shell. Keep tokens and secrets out of the command." = "Se ejecuta en tu shell de inicio de sesión. No incluyas tokens ni secretos en el comando.";
 "Saved servers could not be read. Existing data has been preserved." = "No se pudieron leer los servidores guardados. Se han conservado los datos existentes.";
 "Could not save. Your changes are still here. Try again." = "No se pudo guardar. Tus cambios siguen aquí. Inténtalo de nuevo.";
+"Time format" = "Formato de hora";
+"24-hour" = "24 horas";
+"12-hour" = "12 horas";
+"Today" = "Hoy";
+"Language & Format" = "Idioma y formato";
+"Menus, labels, and tooltips" = "Menús, etiquetas y descripciones";
+"Example: %@" = "Ejemplo: %@";
+"Startup & Menu Bar" = "Inicio y barra de menús";

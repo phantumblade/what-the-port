@@ -129,7 +129,7 @@ export function SectionCopy({ index, stars }: { index: number; stars: number | n
         <div className={styles.copy}>
           <LanguageHeadline />
           <p className={styles.body}>
-            English, German, French, Spanish, Simplified Chinese, Hebrew, Japanese and Ukrainian.
+            English, German, French, Spanish, Italian, Simplified Chinese, Hebrew, Japanese and Ukrainian.
             Choose your language on the first onboarding screen or in Settings.
             Changes apply immediately, with right-to-left layouts for Hebrew.
           </p>

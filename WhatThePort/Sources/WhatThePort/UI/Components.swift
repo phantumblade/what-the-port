@@ -261,14 +261,51 @@ struct Disclosure: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Text(title).font(Theme.caption).foregroundStyle(Theme.text3)
-                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                Text(title)
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.text3)
+                    .contentTransition(.identity)
+                Image(systemName: "chevron.down")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(Theme.text3)
+                    .rotationEffect(.degrees(expanded ? 180 : 0))
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Smoothly animates vertical expansion and collapse frame-by-frame so MenuBarExtra resizes without snapping.
+struct CollapsibleSection<Content: View>: View {
+    let expanded: Bool
+    @ViewBuilder let content: () -> Content
+    @State private var measuredHeight: CGFloat = 0
+
+    var body: some View {
+        let targetHeight = expanded ? measuredHeight : 0
+        content()
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeight = $0 }
+            .opacity(expanded ? 1 : 0)
+            .modifier(AnimatableClippedHeight(height: targetHeight, useFixedHeight: !expanded || measuredHeight > 0))
+            .allowsHitTesting(expanded)
+    }
+}
+
+private struct AnimatableClippedHeight: ViewModifier, Animatable {
+    var height: CGFloat
+    let useFixedHeight: Bool
+
+    var animatableData: CGFloat {
+        get { height }
+        set { height = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(height: useFixedHeight ? max(0, height) : nil, alignment: .top)
+            .clipped()
     }
 }
 

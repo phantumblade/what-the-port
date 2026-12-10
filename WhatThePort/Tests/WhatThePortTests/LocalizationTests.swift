@@ -9,7 +9,7 @@ struct LocalizationTests {
             (["zh-TW", "fr-CA"], .french), (["zh-Hant"], .english),
             (["de-DE"], .german), (["fr-FR"], .french), (["es-MX"], .spanish),
             (["he-IL"], .hebrew), (["iw-IL"], .hebrew),
-            (["ko-KR", "de-AT", "en-US"], .german), (["ja-JP"], .japanese), (["uk-UA"], .ukrainian), (["en-US", "de-DE"], .english),
+            (["ko-KR", "de-AT", "en-US"], .german), (["it-IT"], .italian), (["ja-JP"], .japanese), (["uk-UA"], .ukrainian), (["en-US", "de-DE"], .english),
             ([], .english), (["unknown"], .english),
         ]
         for (preferred, expected) in cases {
@@ -24,7 +24,7 @@ struct LocalizationTests {
 
     @Test func loadsAllLanguagesAndPreservesUnknownUserContent() {
         let labels: [(InterfaceLanguage, String)] = [(.english, "Settings"), (.german, "Einstellungen"),
-            (.french, "Réglages"), (.spanish, "Ajustes"), (.simplifiedChinese, "设置"), (.hebrew, "הגדרות"), (.japanese, "設定"), (.ukrainian, "Налаштування")]
+            (.french, "Réglages"), (.spanish, "Ajustes"), (.italian, "Impostazioni"), (.simplifiedChinese, "设置"), (.hebrew, "הגדרות"), (.japanese, "設定"), (.ukrainian, "Налаштування")]
         for (language, expected) in labels {
             #expect(L10n.text("Settings", language: language) == expected)
             let content = "~/פרויקט/中文/café · npm run dev · feature/Größe"

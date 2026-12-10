@@ -462,7 +462,11 @@
 "Start" = "Запустити";
 "Start %@" = "Запустити %@";
 "Starting…" = "Запуск…";
+"Restarting…" = "Перезапуск…";
 "Running" = "Працює";
+"%d running" = "%d працює";
+"Copy PID" = "Копіювати PID";
+"Copy process name" = "Копіювати назву процесу";
 "Edit" = "Редагувати";
 "Edit…" = "Редагувати…";
 "Edit %@" = "Редагувати %@";
@@ -473,3 +477,11 @@
 "Runs in your login shell. Keep tokens and secrets out of the command." = "Запускається у вашій оболонці входу. Не додавайте токени чи секрети до команди.";
 "Saved servers could not be read. Existing data has been preserved." = "Не вдалося прочитати збережені сервери. Наявні дані збережено.";
 "Could not save. Your changes are still here. Try again." = "Не вдалося зберегти. Ваші зміни залишилися. Спробуйте ще раз.";
+"Time format" = "Формат часу";
+"24-hour" = "24-годинний";
+"12-hour" = "12-годинний";
+"Today" = "Сьогодні";
+"Language & Format" = "Мова та формат";
+"Menus, labels, and tooltips" = "Меню, підписи та підказки";
+"Example: %@" = "Приклад: %@";
+"Startup & Menu Bar" = "Запуск і смуга меню";

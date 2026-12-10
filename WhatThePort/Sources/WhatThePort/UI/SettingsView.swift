@@ -68,6 +68,7 @@ struct SettingsView: View {
 
 private struct GeneralPane: View {
     @AppStorage(Preferences.language) private var language = InterfaceLanguage.system.rawValue
+    @AppStorage(Preferences.timeFormat) private var timeFormat = Preferences.TimeFormat.system.rawValue
     @AppStorage(Preferences.iconStyle) private var iconStyle = Preferences.IconStyle.colonCount.rawValue
     @AppStorage(Preferences.editor) private var editor = "auto"
     @AppStorage(Preferences.terminal) private var terminal = "com.apple.Terminal"
@@ -79,14 +80,31 @@ private struct GeneralPane: View {
     var body: some View {
         Form {
             Section {
-                Picker(L10n.text("Language"), selection: $language) {
+                Picker(selection: $language) {
                     ForEach(InterfaceLanguage.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
+                } label: {
+                    SettingLabel(L10n.text("Language"), caption: L10n.text("Menus, labels, and tooltips"))
                 }
+                .padding(.vertical, 2)
+
+                SegmentedSettingRow(
+                    title: L10n.text("Time format"),
+                    caption: L10n.format("Example: %@", L10n.time(Date())),
+                    options: Preferences.TimeFormat.allCases.map { ($0.rawValue, L10n.text($0.label)) },
+                    selection: $timeFormat
+                )
+                .padding(.vertical, 2)
+            } header: {
+                SectionHeader(title: L10n.text("Language & Format"), systemImage: "globe")
+            } footer: {
                 Text(L10n.text("Changes apply immediately."))
                     .font(Theme.caption).foregroundStyle(.secondary)
+                    .padding(.top, 2)
             }
+
             Section {
                 Toggle(L10n.text("Launch at login"), isOn: $launchAtLogin)
+                    .padding(.vertical, 2)
                     .onChange(of: launchAtLogin) { _, enabled in
                         do {
                             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -94,14 +112,24 @@ private struct GeneralPane: View {
                             launchAtLogin = SMAppService.mainApp.status == .enabled
                         }
                     }
-                Picker(selection: $iconStyle) {
-                    ForEach(Preferences.IconStyle.allCases, id: \.rawValue) { Text(L10n.text($0.label)).tag($0.rawValue) }
-                } label: {
-                    SettingLabel(L10n.text("Menu bar icon"), caption: L10n.text("Unlit dots stay hidden until there's something to show"))
+                Toggle(isOn: $hotkey) {
+                    SettingLabel(L10n.text("Show popover with ⌥⌘P"), caption: L10n.text("Global shortcut"))
                 }
-                .pickerStyle(.segmented)
+                .padding(.vertical, 2)
+                .onChange(of: hotkey) { _, enabled in HotKey.shared.setEnabled(enabled) }
+
+                SegmentedSettingRow(
+                    title: L10n.text("Menu bar icon"),
+                    caption: L10n.text("Unlit dots stay hidden until there's something to show"),
+                    options: Preferences.IconStyle.allCases.map { ($0.rawValue, L10n.text($0.label)) },
+                    selection: $iconStyle
+                )
+                .padding(.vertical, 2)
+            } header: {
+                SectionHeader(title: L10n.text("Startup & Menu Bar"), systemImage: "menubar.rectangle")
             }
-            Section(L10n.text("Opening")) {
+
+            Section {
                 Picker(L10n.text("Open code in"), selection: $editor) {
                     Text(L10n.text("Automatic")).tag("auto")
                     ForEach(EditorLauncher.installedEditors, id: \.id) { Text($0.name).tag($0.id) }
@@ -112,28 +140,33 @@ private struct GeneralPane: View {
                 } label: {
                     SettingLabel(L10n.text("Resume sessions in"), caption: L10n.text("Terminal used by “Resume in Terminal”"))
                 }
-                Toggle(isOn: $hotkey) {
-                    SettingLabel(L10n.text("Show popover with ⌥⌘P"), caption: L10n.text("Global shortcut"))
-                }
-                .onChange(of: hotkey) { _, enabled in HotKey.shared.setEnabled(enabled) }
+            } header: {
+                SectionHeader(title: L10n.text("Opening"), systemImage: "arrow.up.forward.app")
             }
-            Section(L10n.text("Terminal")) {
+
+            Section {
                 CommandLineToolRow()
+            } header: {
+                SectionHeader(title: L10n.text("Terminal"), systemImage: "terminal")
             }
-            Section(L10n.text("Scanning")) {
+
+            Section {
                 Picker(L10n.text("Scan every"), selection: $scanInterval) {
                     Text(L10n.text("1 second")).tag(1.0)
                     Text(L10n.text("2 seconds")).tag(2.0)
                     Text(L10n.text("5 seconds")).tag(5.0)
                     Text(L10n.text("10 seconds")).tag(10.0)
                 }
+            } header: {
+                SectionHeader(title: L10n.text("Scanning"), systemImage: "waveform.path.ecg")
             }
+
             Section {
                 Toggle(isOn: Binding(get: { shareUsage }, set: Usage.setSharing)) {
                     SettingLabel(L10n.text("Share anonymous usage"), caption: L10n.text("Once a day: that the app ran and which features you used"))
                 }
             } header: {
-                Text(L10n.text("Privacy"))
+                SectionHeader(title: L10n.text("Privacy"), systemImage: "hand.raised")
             } footer: {
                 Text(L10n.text("Feature names only, like Clean up or Stop. Never your servers, projects, files or anything about your Mac."))
                     .font(Theme.caption)
@@ -609,6 +642,43 @@ struct ExternalLinkRow: View {
     }
 }
 
+/// Section header with a subtle SF Symbol icon and native grouped-form sizing.
+private struct SectionHeader: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: systemImage)
+                .foregroundStyle(.secondary)
+        }
+        .font(.headline)
+    }
+}
+
+/// Native macOS segmented picker with comfortable spacing below its label.
+private struct SegmentedSettingRow<Value: Hashable>: View {
+    let title: String
+    let caption: String?
+    let options: [(value: Value, label: String)]
+    @Binding var selection: Value
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingLabel(title, caption: caption)
+            Picker("", selection: $selection) {
+                ForEach(options, id: \.value) { option in
+                    Text(option.label).tag(option.value)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+        }
+    }
+}
+
 /// Title with an optional caption underneath, for form rows.
 struct SettingLabel: View {
     let title: String
@@ -620,7 +690,7 @@ struct SettingLabel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title)
             if let caption {
                 Text(caption).font(Theme.caption).foregroundStyle(.secondary)

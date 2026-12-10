@@ -58,6 +58,11 @@ const ramShare = (mb: number) => `${((mb / SYSTEM_MEMORY) * 100).toFixed(1)}%`
 
 const normalizeDemoDir = (dir: string) => dir.trim().replace(/\/+$/, '')
 
+function serverCustomNameKey(server: Server) {
+  const serverDir = server.info.find(([k]) => k === 'Folder')?.[1] ?? server.name
+  return `${server.port}|${normalizeDemoDir(serverDir)}`
+}
+
 function matchesSavedProfile(profile: SavedProfile, server: Server) {
   if (server.container || server.port !== profile.port) return false
   const serverDir = server.info.find(([k]) => k === 'Folder')?.[1]
@@ -108,6 +113,7 @@ export function useDemo(section: number) {
   const [open, setOpen] = useState(opensPopover(section))
   const [selected, setSelected] = useState(() => suggested(SERVERS, SERVERS.map((s) => s.port)))
   const [saved, setSaved] = useState<SavedProfile[]>([])
+  const [customNames, setCustomNames] = useState<Record<string, string>>({})
   const [startingSaved, setStartingSaved] = useState<number[]>([])
   const [spawnedServers, setSpawnedServers] = useState<Server[]>([])
   const startTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
@@ -131,6 +137,7 @@ export function useDemo(section: number) {
 
   const updateSaved = useCallback((id: number, profile: Omit<SavedProfile, 'id'>) => {
     setSaved((current) => current.map((p) => (p.id === id ? { ...profile, id } : p)))
+    setCustomNames((current) => ({ ...current, [`${profile.port}|${normalizeDemoDir(profile.directory)}`]: profile.name }))
     setSpawnedServers((current) =>
       current.map((s) => (s.processes[0]?.pid === 61200 + id ? synthesizeSavedServer({ ...profile, id }) : s)),
     )
@@ -179,7 +186,27 @@ export function useDemo(section: number) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spawnedServers])
 
+  const customNameForServer = useCallback((server: Server) => {
+    if (server.container) return undefined
+    const existing = saved.find((p) => matchesSavedProfile(p, server))
+    if (existing) return existing.name
+    return customNames[serverCustomNameKey(server)]
+  }, [saved, customNames])
+
+  const renameSavedForServer = useCallback((server: Server, nextName: string) => {
+    const trimmed = nextName.trim()
+    if (!trimmed || server.container) return
+    const key = serverCustomNameKey(server)
+    setCustomNames((current) => ({ ...current, [key]: trimmed }))
+    setSaved((current) => {
+      const existing = current.find((p) => matchesSavedProfile(p, server))
+      if (!existing) return current
+      return current.map((p) => (p.id === existing.id ? { ...p, name: trimmed } : p))
+    })
+  }, [])
+
   const toggleBookmark = useCallback((server: Server) => {
+    const customName = customNames[serverCustomNameKey(server)]
     setSaved((current) => {
       const existing = current.find((p) => matchesSavedProfile(p, server))
       if (existing) return current.filter((p) => p.id !== existing.id)
@@ -187,9 +214,9 @@ export function useDemo(section: number) {
       const directory = server.info.find(([k]) => k === 'Folder')?.[1] ?? `~/Code/${server.name}`
       const command = server.info.find(([k]) => k === 'Command')?.[1] ?? 'npm run dev'
       const framework = server.info.find(([k]) => k === 'Framework')?.[1]
-      return [...current, { id, name: server.name, directory, port: server.port, command, framework }]
+      return [...current, { id, name: customName ?? server.name, directory, port: server.port, command, framework }]
     })
-  }, [])
+  }, [customNames])
   const previous = useRef(section)
 
   useEffect(() => {
@@ -287,6 +314,8 @@ export function useDemo(section: number) {
     startSaved,
     stopSaved,
     toggleBookmark,
+    customNameForServer,
+    renameSavedForServer,
   }
 }
 
@@ -593,7 +622,7 @@ function ListView({ demo, l, cloud }: { demo: Demo; l: Localizer; cloud?: CloudS
         </div>
       )}
 
-      <div className={`${styles.popSection} ${styles.rowList}`} data-has-saved={!selecting && demo.saved.length > 0}>
+      <div className={`${styles.popSection} ${styles.rowList}`} data-has-saved={!selecting && demo.saved.some((p) => !demo.running.some((s) => matchesSavedProfile(p, s)))}>
         {!demo.running.length && (
           <div className={styles.emptyState}>
             <DotGrid size={48} />
@@ -670,7 +699,7 @@ function ListView({ demo, l, cloud }: { demo: Demo; l: Localizer; cloud?: CloudS
                 <span className={styles.rowMain}>
                   <span className={styles.rowTop}>
                     <span className={styles.rowName} title={s.branch}>
-                      {shortBranch(s.branch).replaceAll('-', ' ')}
+                      {demo.customNameForServer(s) ?? shortBranch(s.branch).replaceAll('-', ' ')}
                     </span>
                     {!s.container && demo.saved.some((p) => matchesSavedProfile(p, s)) && (
                       <BookmarkMark filled size={9} title={l.text('Saved')} />
@@ -903,10 +932,63 @@ function DetailView({ demo, server, l }: { demo: Demo; server: Server; l: Locali
     .filter(([label]) => !(label === 'Folder' && !server.session && !server.container) && label !== 'PID' && label !== 'Git')
   if (server.session) hiddenInfo.push(['Session ID', server.session.id])
 
+  const savedMatch = !server.container ? demo.saved.find((p) => matchesSavedProfile(p, server)) : undefined
+  const headerTitle = demo.customNameForServer(server) ?? server.name
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [titleDraft, setTitleDraft] = useState(headerTitle)
+
   return (
     <>
       <div className={styles.popHead}>
-        <Header title={server.name} onBack={() => demo.go({ name: 'list' }, -1)} backLabel={l.text('Back')} />
+        {editingTitle ? (
+          <form
+            className={styles.popTitleRow}
+            onSubmit={(e) => {
+              e.preventDefault()
+              demo.renameSavedForServer(server, titleDraft)
+              setEditingTitle(false)
+            }}
+          >
+            <input
+              autoFocus
+              className={styles.inlineTitleInput}
+              aria-label={l.text('Name')}
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={() => setEditingTitle(false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setEditingTitle(false)
+              }}
+            />
+            <button type="button" className={styles.popBack} onClick={() => setEditingTitle(false)} aria-label={l.text('Back')}>
+              <BackIcon />
+            </button>
+          </form>
+        ) : (
+          <div className={styles.popTitleRow}>
+            {!server.container ? (
+              <button
+                type="button"
+                className={styles.editableTitleBtn}
+                title={l.text('Rename')}
+                onClick={() => {
+                  setTitleDraft(headerTitle)
+                  setEditingTitle(true)
+                }}
+              >
+                <span className={styles.popTitle}>{headerTitle}</span>
+                <svg className={styles.titlePencil} width="11" height="11" viewBox="0 0 16 16" aria-hidden>
+                  <path d="m3 10 7-7 3 3-7 7-4 1 1-4Z M9 4l3 3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+                </svg>
+              </button>
+            ) : (
+              <span className={styles.popTitle}>{headerTitle}</span>
+            )}
+            <button type="button" className={styles.popBack} onClick={() => demo.go({ name: 'list' }, -1)} aria-label={l.text('Back')}>
+              <BackIcon />
+            </button>
+          </div>
+        )}
         <div className={styles.popDisplay} style={{ justifyContent: 'space-between' }}>
           <span className={`${styles.popDisplay} ${server.working ? styles.shimmer : ''}`} dir="ltr">
             <Colon state={server.status} color={portColor(server.port)} dot={6} gap={6} />
@@ -917,7 +999,7 @@ function DetailView({ demo, server, l }: { demo: Demo; server: Server; l: Locali
           <span className={styles.popDisplay} style={{ gap: 10, minWidth: 0 }}>
             <span className={`${styles.t3} ${styles.ellipsis}`}>
               {restarting
-                ? 'restarting…'
+                ? l.text('Restarting…')
                 : isPaused
                   ? l.text('Paused')
                   : restarted
@@ -997,7 +1079,10 @@ function DetailView({ demo, server, l }: { demo: Demo; server: Server; l: Locali
       <div className={`${styles.popSection} ${styles.infoList}`}>
         {shownInfo.map(([label, value]) => (
           <div key={label} className={styles.infoRow}>
-            <span className={styles.infoLabel}>{l.text(label)}</span>
+            <span className={styles.infoLabel}>
+              {INFO_ICONS[label]}
+              <span>{l.text(label)}</span>
+            </span>
             {typeof value === 'string' ? <span className={`${styles.ellipsis} ${styles.t1}`}>{value}</span> : value}
           </div>
         ))}
@@ -1005,7 +1090,10 @@ function DetailView({ demo, server, l }: { demo: Demo; server: Server; l: Locali
           <div>
             {hiddenInfo.map(([label, value]) => (
               <div key={label} className={styles.infoRow}>
-                <span className={styles.infoLabel}>{l.text(label)}</span>
+                <span className={styles.infoLabel}>
+                  {INFO_ICONS[label]}
+                  <span>{l.text(label)}</span>
+                </span>
                 <span
                   className={`${styles.ellipsis} ${label === 'PID' || label === 'Command' ? styles.mono : ''} ${styles.t1}`}
                 >
@@ -1143,18 +1231,28 @@ function DetailView({ demo, server, l }: { demo: Demo; server: Server; l: Locali
           <div className={styles.collapsible} data-open={processesOpen}>
             <div>
               <div className={styles.processList}>
-                {server.processes.map((p, index) => (
-                  <div key={p.pid} className={styles.processRow}>
-                    <span className={`${styles.mono} ${styles.ellipsis} ${styles.t1}`}>
-                      {index ? '└ ' : ''}
-                      {p.command}
-                    </span>
-                    <span className={styles.processBar}>
-                      <i style={{ width: `${(p.memory / Math.max(...server.processes.map((p) => p.memory))) * 100}%` }} />
-                    </span>
-                    <span className={`${styles.mono} ${styles.t2}`}>{formatMemory(p.memory)}</span>
-                  </div>
-                ))}
+                {server.processes.map((p, index) => {
+                  const share = Math.min(Math.max(p.memory / Math.max(server.memory, 1), 0), 1)
+                  const pct = Math.round(share * 100)
+                  const isMain = share >= 0.5 || (server.processes.length === 1 && index === 0)
+                  return (
+                    <div key={p.pid} className={styles.processRow} title={`${p.command} · PID ${p.pid} · ${formatMemory(p.memory)}`}>
+                      <span className={`${styles.mono} ${styles.ellipsis} ${isMain ? styles.t1 : styles.t2}`}>
+                        {index ? '└ ' : ''}
+                        {p.command}
+                      </span>
+                      <span className={`${styles.mono} ${styles.caption} ${styles.t3}`} style={{ width: 30, textAlign: 'end', flexShrink: 0 }}>
+                        {pct < 1 && p.memory > 0 ? '<1%' : `${pct}%`}
+                      </span>
+                      <span className={styles.processBar}>
+                        <i style={{ width: `${Math.max(share * 100, 5)}%`, background: isMain ? portColor(server.port) : undefined }} />
+                      </span>
+                      <span className={`${styles.mono} ${isMain ? styles.t1 : styles.t2}`} style={{ width: 62, textAlign: 'end', flexShrink: 0 }}>
+                        {formatMemory(p.memory)}
+                      </span>
+                    </div>
+                  )
+                })}
               </div>
             </div>
           </div>
@@ -1214,6 +1312,72 @@ const REASON_ICONS = {
 }
 
 
+const INFO_ICONS: Record<string, ReactNode> = {
+  Branch: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <circle cx="3.5" cy="2.5" r="1.3" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <circle cx="3.5" cy="9.5" r="1.3" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <circle cx="8.5" cy="4.5" r="1.3" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M3.5 3.8v4.4M3.5 8.2c0-2 5-1.4 5-2.4" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  ),
+  Folder: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <path d="M1.5 3.2c0-.5.4-.9.9-.9h2.2l1 1h4c.5 0 .9.4.9.9v4.6c0 .5-.4.9-.9.9H2.4c-.5 0-.9-.4-.9-.9V3.2Z" fill="none" stroke="currentColor" strokeWidth="1.15" />
+    </svg>
+  ),
+  Framework: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <path d="M6 1.7 10.5 4 6 6.3 1.5 4 6 1.7ZM1.5 6.2 6 8.5l4.5-2.3M1.5 8.4 6 10.7l4.5-2.3" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
+  ),
+  Command: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <rect x="1.5" y="2.2" width="9" height="7.6" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.15" />
+      <path d="m3.5 5 1.5 1.1L3.5 7.2M6 7.4h2.5" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  Started: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.15" />
+      <path d="M6 3.5V6l1.7 1" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
+    </svg>
+  ),
+  Workspace: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <rect x="1.5" y="2" width="9" height="8" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.15" />
+      <path d="M5 2v8" fill="none" stroke="currentColor" strokeWidth="1.15" />
+    </svg>
+  ),
+  Session: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <path d="M6 1.5 7 4.7 10.5 6 7 7.3 6 10.5 5 7.3 1.5 6 5 4.7 6 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
+  ),
+  'Session ID': (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <path d="M4.2 2 3 10M9 2 7.8 10M2 4.5h8M1.5 7.5h8" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
+    </svg>
+  ),
+  Container: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <path d="M6 1.6 10 3.8v4.4L6 10.4 2 8.2V3.8L6 1.6ZM2 3.8 6 6l4-2.2M6 6v4.4" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
+  ),
+  Image: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <rect x="2" y="2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.15" />
+      <circle cx="6" cy="6" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.15" />
+    </svg>
+  ),
+  Address: (
+    <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden>
+      <circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" strokeWidth="1.15" />
+      <path d="M1.8 6h8.4M6 1.6c1.5 1.2 1.5 7.6 0 8.8M6 1.6c-1.5 1.2-1.5 7.6 0 8.8" fill="none" stroke="currentColor" strokeWidth="1.05" />
+    </svg>
+  ),
+}
+
 function BookmarkMark({ filled, size = 11, title }: { filled?: boolean; size?: number; title?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 12 12" aria-hidden={!title} role={title ? 'img' : undefined}>
@@ -1244,13 +1408,16 @@ function shortFolderPath(path: string) {
 // Recipes stay in this demo's React state; no commands or visitor files are accessed.
 function SavedProfiles({ demo, l }: { demo: Demo; l: Localizer }) {
   const [flash, trigger] = useFlash()
+  const inactive = demo.saved.filter((profile) => !demo.running.some((s) => matchesSavedProfile(profile, s)))
+  const runningCount = demo.saved.length - inactive.length
 
-  if (demo.saved.length === 0) {
+  if (inactive.length === 0) {
     return (
       <section className={`${styles.popSection} ${styles.savedEmptyBar}`} aria-label={l.text('Saved servers')}>
         <span className={styles.savedEmptyLabel}>
-          <BookmarkMark size={10} />
+          <BookmarkMark filled={runningCount > 0} size={10} />
           <span>{l.text('Saved servers')}</span>
+          {runningCount > 0 && <span className={styles.t3}>· {l.format('%d running', runningCount)}</span>}
         </span>
         <button
           type="button"
@@ -1271,7 +1438,8 @@ function SavedProfiles({ demo, l }: { demo: Demo; l: Localizer }) {
     <section className={`${styles.popSection} ${styles.rowList}`} aria-label={l.text('Saved servers')}>
       <div className={styles.savedGroupHeader}>
         <span className={styles.serverGroupTitle}>{l.text('Saved servers')}</span>
-        <span className={styles.serverGroupMemory}>{demo.saved.length}</span>
+        <span className={styles.serverGroupMemory}>{inactive.length}</span>
+        {runningCount > 0 && <span className={`${styles.caption} ${styles.t3}`}>· {l.format('%d running', runningCount)}</span>}
         <span style={{ flex: 1 }} />
         <button
           type="button"
@@ -1286,7 +1454,7 @@ function SavedProfiles({ demo, l }: { demo: Demo; l: Localizer }) {
         </button>
       </div>
       <div className={styles.savedRows}>
-        {demo.saved.map((profile) => {
+        {inactive.map((profile) => {
           const live = demo.running.find((s) => matchesSavedProfile(profile, s))
           const isRunning = Boolean(live)
           const isStarting = demo.startingSaved.includes(profile.id)

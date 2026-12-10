@@ -5,6 +5,7 @@ import Foundation
 enum Preferences {
     // General
     static let language = "general.language"
+    static let timeFormat = "general.timeFormat"
     static let iconStyle = "general.iconStyle"
     static let editor = "general.editor"
     static let terminal = "general.terminal"
@@ -64,6 +65,17 @@ enum Preferences {
     /// A chime (and a trackpad tap) as work leaves and comes back.
     static let cloudSound = "cloud.sound"
 
+    enum TimeFormat: String, CaseIterable {
+        case system, twentyFourHour = "24h", twelveHour = "12h"
+        var label: String {
+            switch self {
+            case .system: return "System default"
+            case .twentyFourHour: return "24-hour"
+            case .twelveHour: return "12-hour"
+            }
+        }
+    }
+
     enum IconStyle: String, CaseIterable {
         case colon, colonCount, count
         var label: String {
@@ -85,6 +97,7 @@ enum Preferences {
     static func register() {
         UserDefaults.standard.register(defaults: [
             language: InterfaceLanguage.system.rawValue,
+            timeFormat: TimeFormat.system.rawValue,
             iconStyle: IconStyle.colonCount.rawValue,
             editor: "auto",
             terminal: "com.apple.Terminal",

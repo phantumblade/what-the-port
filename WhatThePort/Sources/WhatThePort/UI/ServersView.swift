@@ -8,7 +8,10 @@ struct ServersView: View {
     var addSaved: (Server?) -> Void
     var editSaved: (SavedServer) -> Void
 
-    private var maxVisibleRows: Int { (mode == nil && savedServers?.servers.isEmpty == false) ? 5 : 7 }
+    private var maxVisibleRows: Int {
+        let hasInactiveSaved = savedServers?.servers.contains { savedServers?.liveServer(for: $0, in: monitor) == nil } ?? false
+        return (mode == nil && hasInactiveSaved) ? 5 : 7
+    }
     /// The memory-bar segment under the pointer.
     @State private var focus: BarFocus?
     /// Row under the pointer; lights up its bar segment without changing the header.
@@ -128,7 +131,9 @@ struct ServersView: View {
     @ViewBuilder private var summaryTitle: some View {
         switch focus {
         case .server(let port):
-            PageHeader(title: monitor.server(port: port).map { "\($0.project.name) :\(String($0.port))" } ?? L10n.text("Servers"))
+            let live = monitor.server(port: port)
+            let name = live.flatMap { savedServers?.customName(for: $0) ?? $0.project.name }
+            PageHeader(title: name.map { "\($0) :\(String(port))" } ?? L10n.text("Servers"))
         case .app(let id):
             let app = monitor.otherApps.first { $0.id == id }
             HStack(spacing: 6) {
@@ -490,7 +495,8 @@ struct ServerRow: View {
         let status = monitor.status(of: server)
         let attention = status == .attention
         let savedMatch = savedServers?.matching(server)
-        HStack(spacing: 0) {
+        let customTitle = savedServers?.customName(for: server)
+        return HStack(spacing: 0) {
             if let selecting {
                 Checkbox(isOn: selecting.isSelected)
                     .padding(.trailing, 12)
@@ -503,7 +509,7 @@ struct ServerRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(server.listTitle.replacingOccurrences(of: "-", with: " "))
+                    Text(customTitle ?? server.listTitle.replacingOccurrences(of: "-", with: " "))
                         .font(Theme.bodyMedium)
                         .foregroundStyle(Theme.text1)
                         .lineLimit(1)
@@ -523,7 +529,7 @@ struct ServerRow: View {
                     .font(Theme.caption)
                     .foregroundStyle(reason.isLeak ? Theme.amber : Theme.text2)
                 } else {
-                    context(status: status)
+                    context(status: status, hasCustomTitle: customTitle != nil)
                 }
             }
             .padding(.trailing, 10)
@@ -612,7 +618,7 @@ struct ServerRow: View {
         }
     }
 
-    @ViewBuilder private func context(status: ServerStatus) -> some View {
+    @ViewBuilder private func context(status: ServerStatus, hasCustomTitle: Bool = false) -> some View {
         if status == .attention, server.isLeaking() {
             attentionText(L10n.format("+%@ in %@", Format.bytesString(UInt64(server.memoryGrowth)), L10n.duration(historySpan)))
         } else if status == .attention {
@@ -636,8 +642,8 @@ struct ServerRow: View {
                     }
                 } else if server.cwdExists, server.project.branch != nil {
                     HStack(spacing: 3) {
-                        Text(server.project.name.replacingOccurrences(of: "-", with: " "))
-                            .lineLimit(1).truncationMode(.tail).help(server.project.name)
+                        Text((hasCustomTitle ? server.project.displayName : server.project.name).replacingOccurrences(of: "-", with: " "))
+                            .lineLimit(1).truncationMode(.tail).help(server.project.branch ?? server.project.name)
                         Text("· " + contextText).fixedSize()
                     }
                 } else {

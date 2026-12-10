@@ -462,7 +462,11 @@
 "Start" = "Start";
 "Start %@" = "Start %@";
 "Starting…" = "Starting…";
+"Restarting…" = "Restarting…";
 "Running" = "Running";
+"%d running" = "%d running";
+"Copy PID" = "Copy PID";
+"Copy process name" = "Copy process name";
 "Edit" = "Edit";
 "Edit…" = "Edit…";
 "Edit %@" = "Edit %@";
@@ -473,3 +477,11 @@
 "Runs in your login shell. Keep tokens and secrets out of the command." = "Runs in your login shell. Keep tokens and secrets out of the command.";
 "Saved servers could not be read. Existing data has been preserved." = "Saved servers could not be read. Existing data has been preserved.";
 "Could not save. Your changes are still here. Try again." = "Could not save. Your changes are still here. Try again.";
+"Time format" = "Time format";
+"24-hour" = "24-hour";
+"12-hour" = "12-hour";
+"Today" = "Today";
+"Language & Format" = "Language & Format";
+"Menus, labels, and tooltips" = "Menus, labels, and tooltips";
+"Example: %@" = "Example: %@";
+"Startup & Menu Bar" = "Startup & Menu Bar";

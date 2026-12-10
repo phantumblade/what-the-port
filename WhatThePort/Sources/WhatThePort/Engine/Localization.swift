@@ -2,7 +2,7 @@ import Foundation
 
 /// Stable identifiers shared by onboarding, Settings and the command line.
 enum InterfaceLanguage: String, CaseIterable {
-    case system, english = "en", german = "de", french = "fr", spanish = "es", simplifiedChinese = "zh-Hans", hebrew = "he", japanese = "ja", ukrainian = "uk"
+    case system, english = "en", german = "de", french = "fr", spanish = "es", italian = "it", simplifiedChinese = "zh-Hans", hebrew = "he", japanese = "ja", ukrainian = "uk"
 
     var label: String {
         switch self {
@@ -12,6 +12,7 @@ enum InterfaceLanguage: String, CaseIterable {
         case .german: return "Deutsch"
         case .french: return "Français"
         case .spanish: return "Español"
+        case .italian: return "Italiano"
         case .hebrew: return "עברית"
         case .japanese: return "日本語"
         case .ukrainian: return "Українська"
@@ -49,6 +50,11 @@ enum L10n {
     }
 
     static var locale: Locale { Locale(identifier: language.rawValue) }
+
+    static var timeFormat: Preferences.TimeFormat {
+        UserDefaults.standard.string(forKey: Preferences.timeFormat)
+            .flatMap(Preferences.TimeFormat.init(rawValue:)) ?? .system
+    }
 
     // SwiftPM's generated accessor looks beside Bundle.main.bundleURL. The
     // packaged app instead keeps resources in the standard Contents/Resources.
@@ -110,12 +116,36 @@ enum L10n {
     }
 
     static func time(_ date: Date) -> String {
-        guard language != .english else { return Format.time(date) }
+        let format = timeFormat
+        if format == .system {
+            guard language != .english else { return Format.time(date) }
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .short
+            formatter.doesRelativeDateFormatting = true
+            return formatter.string(from: date)
+        }
         let formatter = DateFormatter()
         formatter.locale = locale
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        formatter.doesRelativeDateFormatting = true
-        return formatter.string(from: date)
+        let isToday = Calendar.current.isDateInToday(date)
+        switch format {
+        case .twentyFourHour:
+            if isToday {
+                formatter.dateFormat = "HH:mm"
+                return "\(text("Today")), \(formatter.string(from: date))"
+            }
+            formatter.dateFormat = "d MMM, HH:mm"
+            return formatter.string(from: date)
+        case .twelveHour:
+            if isToday {
+                formatter.dateFormat = "h:mm a"
+                return "\(text("Today")), \(formatter.string(from: date))"
+            }
+            formatter.dateFormat = "MMM d, h:mm a"
+            return formatter.string(from: date)
+        case .system:
+            return Format.time(date)
+        }
     }
 }

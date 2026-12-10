@@ -10,6 +10,7 @@ struct PopoverRoot: View {
     @ObservedObject var monitor: ServerMonitor
     var savedServers: SavedServersModel? = nil
     @State var route: PopoverRoute = .servers
+    @State private var restartingServer: Server?
     /// Snapshot mode uses this to render the Clean up state.
     var startCleaning = false
     @Environment(\.openWindow) private var openWindow
@@ -43,11 +44,29 @@ struct PopoverRoot: View {
                     Color.clear.frame(height: 1).onAppear { navigate(to: .servers) }
                 }
             case .detail(let port):
-                if let server = monitor.server(port: port) {
+                if let server = monitor.server(port: port) ?? (restartingServer?.port == port ? restartingServer : nil) {
+                    let isRestarting = restartingServer?.port == port
                     ServerDetailView(
                         server: server,
                         monitor: monitor,
                         savedServers: savedServers,
+                        isRestarting: isRestarting,
+                        onRestart: { current in
+                            restartingServer = current
+                            Usage.record(.restart)
+                            monitor.restart(current) { ok in
+                                if !ok && monitor.server(port: current.port) == nil {
+                                    restartingServer = nil
+                                } else {
+                                    // Keep snapshot briefly until the next scan publishes the new listener.
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                        if restartingServer?.port == current.port {
+                                            restartingServer = nil
+                                        }
+                                    }
+                                }
+                            }
+                        },
                         editSaved: { saved in
                             savedServers?.beginEdit(saved)
                             navigate(to: .savedEditor)
@@ -56,8 +75,16 @@ struct PopoverRoot: View {
                             savedServers?.beginAdd(from: running)
                             navigate(to: .savedEditor)
                         },
-                        back: { navigate(to: .servers) }
+                        back: {
+                            restartingServer = nil
+                            navigate(to: .servers)
+                        }
                     )
+                    .onChange(of: monitor.server(port: port) != nil) { _, isAlive in
+                        if isAlive, restartingServer?.port == port {
+                            restartingServer = nil
+                        }
+                    }
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 } else {
                     // The server went away while we were looking at it.

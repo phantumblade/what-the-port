@@ -3,14 +3,14 @@
 // app/components/appStrings.json; `--check` (run before builds) fails if it's stale.
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const LANGUAGES = ['de', 'fr', 'es', 'zh-Hans', 'he', 'ja', 'uk']
+const LANGUAGES = ['de', 'fr', 'es', 'it', 'zh-Hans', 'he', 'ja', 'uk']
 
 // Every app phrase the demo popover shows. English phrases are the keys, as in the app.
 const KEYS = [
   'Saved servers', 'Saved', 'Add saved server', 'New saved server', 'Edit saved server',
   'Save server', 'Remove from saved servers', 'Fill from running server',
   'Choose Folder', 'Folder not found', 'Detected %@',
-  'Start', 'Start %@', 'Starting…', 'Running',
+  'Start', 'Start %@', 'Starting…', 'Restarting…', 'Running', '%d running',
   'Edit', 'Edit %@', 'Remove', 'Remove %@', 'Save',
   'Runs in your login shell. Keep tokens and secrets out of the command.',
   'Servers', 'Clean up', 'CPU (servers)', 'CPU (all)',

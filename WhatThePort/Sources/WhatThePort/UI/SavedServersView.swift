@@ -9,7 +9,13 @@ struct SavedServersSection: View {
     let edit: (SavedServer) -> Void
     let openLive: (Server) -> Void
 
+    private var inactiveServers: [SavedServer] {
+        model.servers.filter { model.liveServer(for: $0, in: monitor) == nil }
+    }
+
     var body: some View {
+        let inactive = inactiveServers
+        let runningCount = model.servers.count - inactive.count
         VStack(alignment: .leading, spacing: 0) {
             if !model.isLoaded {
                 HStack(spacing: 10) {
@@ -23,14 +29,19 @@ struct SavedServersSection: View {
                 }
                 .padding(.horizontal, Theme.inset)
                 .padding(.vertical, 10)
-            } else if model.servers.isEmpty {
+            } else if inactive.isEmpty {
                 HStack(spacing: 6) {
-                    Image(systemName: "bookmark")
+                    Image(systemName: runningCount > 0 ? "bookmark.fill" : "bookmark")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(Theme.text3)
                     Text(L10n.text("Saved servers"))
                         .font(Theme.captionMedium)
                         .foregroundStyle(Theme.text2)
+                    if runningCount > 0 {
+                        Text("· \(L10n.format("%d running", runningCount))")
+                            .font(Theme.caption)
+                            .foregroundStyle(Theme.text3)
+                    }
                     Spacer()
                     IconButton(systemName: "plus", tint: Theme.text2, background: Theme.fill, size: 22, help: L10n.text("Add saved server"), action: add)
                         .accessibilityLabel(L10n.text("Add saved server"))
@@ -44,9 +55,14 @@ struct SavedServersSection: View {
                             .font(Theme.captionMedium)
                             .foregroundStyle(Theme.text1)
                             .lineLimit(1)
-                        Text(String(model.servers.count))
+                        Text(String(inactive.count))
                             .font(Theme.monoCaption)
                             .foregroundStyle(Theme.text3)
+                        if runningCount > 0 {
+                            Text("· \(L10n.format("%d running", runningCount))")
+                                .font(Theme.caption)
+                                .foregroundStyle(Theme.text3)
+                        }
                         Spacer(minLength: 6)
                         IconButton(systemName: "plus", tint: Theme.text2, background: Theme.fill, size: 20, help: L10n.text("Add saved server"), action: add)
                             .accessibilityLabel(L10n.text("Add saved server"))
@@ -54,10 +70,10 @@ struct SavedServersSection: View {
                     .padding(.horizontal, 10)
                     .frame(height: 28)
 
-                    if model.servers.count > 3 {
-                        ScrollView { rows }.frame(height: 156)
+                    if inactive.count > 3 {
+                        ScrollView { rows(inactive) }.frame(height: 156)
                     } else {
-                        rows
+                        rows(inactive)
                     }
                 }
                 .padding(6)
@@ -66,9 +82,9 @@ struct SavedServersSection: View {
         .foregroundStyle(Theme.text1)
     }
 
-    private var rows: some View {
+    private func rows(_ items: [SavedServer]) -> some View {
         VStack(spacing: 0) {
-            ForEach(model.servers) { server in
+            ForEach(items) { server in
                 SavedServerRow(
                     server: server,
                     model: model,

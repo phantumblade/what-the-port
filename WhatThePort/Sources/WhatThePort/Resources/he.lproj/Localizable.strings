@@ -462,7 +462,11 @@
 "Start" = "הפעלה";
 "Start %@" = "הפעלת %@";
 "Starting…" = "מפעיל…";
+"Restarting…" = "מפעיל מחדש…";
 "Running" = "פעיל";
+"%d running" = "⁦%d⁩ פעילים";
+"Copy PID" = "העתקת PID";
+"Copy process name" = "העתקת שם התהליך";
 "Edit" = "עריכה";
 "Edit…" = "עריכה…";
 "Edit %@" = "עריכת %@";
@@ -473,3 +477,11 @@
 "Runs in your login shell. Keep tokens and secrets out of the command." = "מופעל במעטפת ההתחברות שלך. אין לכלול אסימונים או סודות בפקודה.";
 "Saved servers could not be read. Existing data has been preserved." = "לא ניתן לקרוא את השרתים השמורים. הנתונים הקיימים נשמרו.";
 "Could not save. Your changes are still here. Try again." = "לא ניתן לשמור. השינויים שלך עדיין כאן. יש לנסות שוב.";
+"Time format" = "תבנית שעה";
+"24-hour" = "24 שעות";
+"12-hour" = "12 שעות";
+"Today" = "היום";
+"Language & Format" = "שפה ופורמט";
+"Menus, labels, and tooltips" = "תפריטים, תוויות והסברים";
+"Example: %@" = "דוגמה: %@";
+"Startup & Menu Bar" = "הפעלה ושורת התפריטים";

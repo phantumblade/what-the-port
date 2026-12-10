@@ -6,6 +6,7 @@ export const APP_LANGUAGES = [
   { code: 'de', label: 'Deutsch', name: 'German' },
   { code: 'fr', label: 'Français', name: 'French' },
   { code: 'es', label: 'Español', name: 'Spanish' },
+  { code: 'it', label: 'Italiano', name: 'Italian' },
   { code: 'zh-Hans', label: '简体中文', name: 'Simplified Chinese' },
   { code: 'he', label: 'עברית', name: 'Hebrew' },
   { code: 'ja', label: '日本語', name: 'Japanese' },

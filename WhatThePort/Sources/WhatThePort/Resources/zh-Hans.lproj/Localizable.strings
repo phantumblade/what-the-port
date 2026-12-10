@@ -462,7 +462,11 @@
 "Start" = "启动";
 "Start %@" = "启动 %@";
 "Starting…" = "正在启动…";
+"Restarting…" = "正在重启…";
 "Running" = "运行中";
+"%d running" = "%d 个运行中";
+"Copy PID" = "复制 PID";
+"Copy process name" = "复制进程名称";
 "Edit" = "编辑";
 "Edit…" = "编辑…";
 "Edit %@" = "编辑 %@";
@@ -473,3 +477,11 @@
 "Runs in your login shell. Keep tokens and secrets out of the command." = "在你的登录 Shell 中运行。请勿在命令中包含令牌或密钥。";
 "Saved servers could not be read. Existing data has been preserved." = "无法读取已保存的服务器。现有数据已保留。";
 "Could not save. Your changes are still here. Try again." = "无法保存。你的更改仍在，请重试。";
+"Time format" = "时间格式";
+"24-hour" = "24 小时制";
+"12-hour" = "12 小时制";
+"Today" = "今天";
+"Language & Format" = "语言与格式";
+"Menus, labels, and tooltips" = "菜单、标签和提示";
+"Example: %@" = "示例：%@";
+"Startup & Menu Bar" = "启动与菜单栏";

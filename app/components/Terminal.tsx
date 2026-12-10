@@ -201,7 +201,7 @@ function reply(input: string, ports: string[], language: AppLanguageCode): { lin
   if (name === 'wtp' && args[0] === 'language') {
     const code = args[1] ?? language
     if (args.length > 2 || (code !== 'system' && !APP_LANGUAGES.some((item) => item.code === code))) {
-      return { lines: [{ text: 'wtp: language must be one of system, en, de, fr, es, zh-Hans, he, ja, uk' }] }
+      return { lines: [{ text: 'wtp: language must be one of system, en, de, fr, es, it, zh-Hans, he, ja, uk' }] }
     }
     const selected = code as AppLanguageCode
     return { lines: [{ text: `App language: ${selected} (${appLanguageLabel(selected)})` }], language: selected }
@@ -239,7 +239,7 @@ function reply(input: string, ports: string[], language: AppLanguageCode): { lin
         '  wtp list --json   Print servers as JSON',
         '  wtp language      Show the macOS app language',
         '  wtp language de   Set the app language',
-        '  Codes: system, en, de, fr, es, zh-Hans, he, ja, uk',
+        '  Codes: system, en, de, fr, es, it, zh-Hans, he, ja, uk',
         'The terminal interface and JSON remain English.',
       ].map((text) => ({ text })),
     }

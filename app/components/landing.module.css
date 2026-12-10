@@ -1472,11 +1472,18 @@
 }
 
 .infoLabel {
-  width: 64px;
+  width: 78px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
   line-height: 14px;
   color: #ebebf566;
+}
+
+.infoLabel svg {
+  flex-shrink: 0;
 }
 
 .infoValue {
@@ -1616,6 +1623,38 @@
   color: inherit;
   background: none;
   cursor: default;
+}
+
+.editableTitleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  transition: background-color 0.12s ease;
+}
+
+.titlePencil {
+  opacity: 0;
+  color: rgb(235 235 245 / 45%);
+  transition: opacity 0.12s ease;
+}
+
+.editableTitleBtn:hover .titlePencil,
+.editableTitleBtn:focus-visible .titlePencil {
+  opacity: 1;
+}
+
+.inlineTitleInput {
+  width: 220px;
+  height: 22px;
+  border: 0.5px solid rgb(235 235 245 / 35%);
+  border-radius: 6px;
+  background: #ffffff14;
+  color: #f5f5f7;
+  text-align: center;
+  font: 500 13px/20px 'Geist', sans-serif;
+  outline: none;
 }
 
 .popBack {

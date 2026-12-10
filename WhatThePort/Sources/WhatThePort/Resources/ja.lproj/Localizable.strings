@@ -462,7 +462,11 @@
 "Start" = "起動";
 "Start %@" = "%@ を起動";
 "Starting…" = "起動中…";
+"Restarting…" = "再起動中…";
 "Running" = "実行中";
+"%d running" = "%d件実行中";
+"Copy PID" = "PID をコピー";
+"Copy process name" = "プロセス名をコピー";
 "Edit" = "編集";
 "Edit…" = "編集…";
 "Edit %@" = "%@ を編集";
@@ -473,3 +477,11 @@
 "Runs in your login shell. Keep tokens and secrets out of the command." = "ログインシェルで実行されます。コマンドにトークンやシークレットを含めないでください。";
 "Saved servers could not be read. Existing data has been preserved." = "保存済みサーバーを読み込めませんでした。既存のデータは保持されています。";
 "Could not save. Your changes are still here. Try again." = "保存できませんでした。変更は保持されています。もう一度お試しください。";
+"Time format" = "時刻形式";
+"24-hour" = "24時間制";
+"12-hour" = "12時間制";
+"Today" = "今日";
+"Language & Format" = "言語と形式";
+"Menus, labels, and tooltips" = "メニュー、ラベル、ツールチップ";
+"Example: %@" = "例: %@";
+"Startup & Menu Bar" = "起動とメニューバー";

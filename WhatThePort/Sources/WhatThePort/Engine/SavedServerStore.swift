@@ -9,6 +9,7 @@ struct SavedServerStore {
     }
 
     static let storageKey = "servers.saved"
+    static let customNamesKey = "servers.customNames"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -66,5 +67,23 @@ struct SavedServerStore {
         // empty collection and overwrite the user's existing data.
         let data = try JSONEncoder().encode(servers)
         defaults.set(data, forKey: Self.storageKey)
+    }
+
+    func loadCustomNames() -> [String: String] {
+        guard let dict = defaults.dictionary(forKey: Self.customNamesKey) as? [String: String] else {
+            return [:]
+        }
+        return dict
+    }
+
+    func setCustomName(_ name: String?, forKey key: String) {
+        var names = loadCustomNames()
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty {
+            names.removeValue(forKey: key)
+        } else {
+            names[key] = trimmed
+        }
+        defaults.set(names, forKey: Self.customNamesKey)
     }
 }
