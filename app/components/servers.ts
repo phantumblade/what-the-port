@@ -341,13 +341,12 @@ export function pausedServer(server: Server): Server {
 
 // Stable identities: stopping a server must not recolor the remaining ports.
 const PORT_COLORS = ['#6EC7ED', '#B599F0', '#EB9CD4', '#7D9CF2', '#7DDBE0', '#D9A3F2', '#ABC2E0']
-export const portColor = (port: string) =>
-  PORT_COLORS[
-    Math.max(
-      0,
-      SERVERS.findIndex((s) => s.port === port),
-    ) % PORT_COLORS.length
-  ]
+export const portColor = (port: string) => {
+  const index = SERVERS.findIndex((s) => s.port === port)
+  if (index >= 0) return PORT_COLORS[index % PORT_COLORS.length]
+  const n = Number(port) || 0
+  return PORT_COLORS[Math.abs(n) % PORT_COLORS.length]
+}
 
 export const SYSTEM_MEMORY = 16 * 1024
 export const OTHER_APPS = [

@@ -14,6 +14,10 @@ Free and open source · macOS 14 or later · No account
 
 WhatThePort is a native Swift app that lives in your menu bar, with no Dock icon. Press **⌥⌘P** to see your local development servers: project names, ports, git branches, uptime, and resource use. Open a server in your browser, inspect its processes, or pause, stop and restart it without hunting through terminals.
 
+### Save the servers you come back to
+
+Bookmark any running server from its details page or right-click menu, or click **Saved servers → +** and choose a project folder in Finder—WhatThePort detects the project name, framework, launch command, and default port automatically. Start saved servers in one click from the popover or the menu bar’s right-click menu; they run in your login shell and log to `~/Library/Logs/WhatThePort`.
+
 ### Knows which agent started it
 
 Servers launched by Claude Code, Codex, Conductor, or [Pane](https://runpane.com) link back to the session that started them, and the port shimmers while a Claude Code or Codex agent is working. Pick up the conversation, jump to the Pane terminal, check the branch, or open a Vercel preview. Optional pull request links use the GitHub CLI you’re already signed in to.

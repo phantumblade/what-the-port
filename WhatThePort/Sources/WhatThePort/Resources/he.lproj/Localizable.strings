@@ -104,6 +104,7 @@
 "Feedback" = "משוב";
 "Finish setup" = "סיום ההגדרה";
 "Folder" = "תיקייה";
+"Choose Folder" = "בחירת תיקייה";
 "Force quit after" = "כפיית סיום לאחר";
 "Found %d %@ running" = "נמצאו %d %@ פעילים";
 "Framework" = "סביבת פיתוח";
@@ -442,3 +443,33 @@
 "Starting %@…" = "מפעיל את %@…";
 "Copying %@…" = "מעתיק את %@…";
 "Starting Claude…" = "מפעיל את Claude…";
+
+// Saved server recipes.
+"Saved servers" = "שרתים שמורים";
+"Add saved server" = "הוספת שרת";
+"New saved server" = "שרת שמור חדש";
+"Edit saved server" = "עריכת שרת שמור";
+"Edit saved server…" = "עריכת שרת שמור…";
+"Save server" = "שמירת שרת";
+"Save server…" = "שמירת שרת…";
+"Remove from saved servers" = "הסרה מהשרתים השמורים";
+"Fill from running server" = "מילוי משרת פעיל";
+"Folder not found" = "התיקייה לא נמצאה";
+"Detected %@" = "זוהה ⁦%@⁩";
+"Port %d is already in use" = "פורט ⁦%d⁩ כבר בשימוש";
+"Could not start command" = "לא ניתן להפעיל את הפקודה";
+"Command exited before listening" = "הפקודה הסתיימה לפני האזנה לפורט";
+"Start" = "הפעלה";
+"Start %@" = "הפעלת %@";
+"Starting…" = "מפעיל…";
+"Running" = "פעיל";
+"Edit" = "עריכה";
+"Edit…" = "עריכה…";
+"Edit %@" = "עריכת %@";
+"Remove %@" = "הסרת %@";
+"View log" = "הצגת יומן";
+"Save" = "שמירה";
+"Retry" = "ניסיון חוזר";
+"Runs in your login shell. Keep tokens and secrets out of the command." = "מופעל במעטפת ההתחברות שלך. אין לכלול אסימונים או סודות בפקודה.";
+"Saved servers could not be read. Existing data has been preserved." = "לא ניתן לקרוא את השרתים השמורים. הנתונים הקיימים נשמרו.";
+"Could not save. Your changes are still here. Try again." = "לא ניתן לשמור. השינויים שלך עדיין כאן. יש לנסות שוב.";

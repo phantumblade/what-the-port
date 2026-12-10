@@ -4,8 +4,11 @@ struct ServersView: View {
     @ObservedObject var monitor: ServerMonitor
     let openServer: (Server) -> Void
     let openSettings: () -> Void
+    var savedServers: SavedServersModel?
+    var addSaved: (Server?) -> Void
+    var editSaved: (SavedServer) -> Void
 
-    private let maxVisibleRows = 7
+    private var maxVisibleRows: Int { (mode == nil && savedServers?.servers.isEmpty == false) ? 5 : 7 }
     /// The memory-bar segment under the pointer.
     @State private var focus: BarFocus?
     /// Row under the pointer; lights up its bar segment without changing the header.
@@ -21,7 +24,11 @@ struct ServersView: View {
     @State private var heldOrder: [Int]?
     @State private var selection: Set<Int> = []
 
-    init(monitor: ServerMonitor, startCleaning: Bool = false, openServer: @escaping (Server) -> Void, openSettings: @escaping () -> Void) {
+    init(monitor: ServerMonitor, startCleaning: Bool = false, openServer: @escaping (Server) -> Void, openSettings: @escaping () -> Void, savedServers: SavedServersModel? = nil,
+         addSaved: @escaping (Server?) -> Void = { _ in }, editSaved: @escaping (SavedServer) -> Void = { _ in }) {
+        self.savedServers = savedServers
+        self.addSaved = addSaved
+        self.editSaved = editSaved
         self.monitor = monitor
         self.openServer = openServer
         self.openSettings = openSettings
@@ -45,6 +52,16 @@ struct ServersView: View {
                 rows
             }
             SectionDivider()
+            if mode == nil, let savedServers {
+                SavedServersSection(
+                    model: savedServers,
+                    monitor: monitor,
+                    add: { addSaved(nil) },
+                    edit: editSaved,
+                    openLive: openServer
+                )
+                SectionDivider()
+            }
             CloudStrip()
             footer
         }
@@ -196,6 +213,7 @@ struct ServersView: View {
                 }
                 ForEach(section.servers) { server in
                     ServerRow(server: server, monitor: monitor,
+                              savedServers: savedServers,
                               isFocused: focusedPort == server.port,
                               isDimmed: focus != nil && focusedPort != server.port,
                               selecting: mode != nil ? RowSelection(isSelected: selection.contains(server.port),
@@ -203,6 +221,8 @@ struct ServersView: View {
                               onHover: { hovering in
                                   if hovering { hoveredRow = server.port } else if hoveredRow == server.port { hoveredRow = nil }
                               },
+                              addSaved: { addSaved(server) },
+                              editSaved: editSaved,
                               open: { mode != nil ? toggle(server.port) : openServer(server) })
                 }
             }
@@ -455,17 +475,21 @@ struct RowSelection {
 struct ServerRow: View {
     let server: Server
     @ObservedObject var monitor: ServerMonitor
+    var savedServers: SavedServersModel?
     var isFocused = false
     var isDimmed = false
     /// Non-nil while the page is in Clean up or Pause multiple mode.
     var selecting: RowSelection?
     var onHover: (Bool) -> Void = { _ in }
+    var addSaved: () -> Void = {}
+    var editSaved: (SavedServer) -> Void = { _ in }
     let open: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         let status = monitor.status(of: server)
         let attention = status == .attention
+        let savedMatch = savedServers?.matching(server)
         HStack(spacing: 0) {
             if let selecting {
                 Checkbox(isOn: selecting.isSelected)
@@ -478,11 +502,19 @@ struct ServerRow: View {
                 .frame(width: 58, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(server.listTitle.replacingOccurrences(of: "-", with: " "))
-                    .font(Theme.bodyMedium)
-                    .foregroundStyle(Theme.text1)
-                    .lineLimit(1)
-                    .help(server.fullListTitle)
+                HStack(spacing: 5) {
+                    Text(server.listTitle.replacingOccurrences(of: "-", with: " "))
+                        .font(Theme.bodyMedium)
+                        .foregroundStyle(Theme.text1)
+                        .lineLimit(1)
+                        .help(server.fullListTitle)
+                    if savedMatch != nil {
+                        Image(systemName: "bookmark.fill")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundStyle(Theme.text3)
+                            .help(L10n.text("Saved"))
+                    }
+                }
                 if let reason = selecting?.reason {
                     HStack(spacing: 5) {
                         Image(systemName: reason.symbol).font(.system(size: 9, weight: .medium))
@@ -538,6 +570,46 @@ struct ServerRow: View {
             onHover(hovering)
         }
         .onTapGesture(perform: open)
+        .contextMenu {
+            if selecting == nil {
+                Button(L10n.text("Open in browser")) {
+                    Usage.record(.openBrowser)
+                    NSWorkspace.shared.open(server.url)
+                }
+                if server.container == nil, let savedServers {
+                    Divider()
+                    if let savedMatch {
+                        Button(L10n.text("Edit saved server…")) { editSaved(savedMatch) }
+                        Button(L10n.text("Remove from saved servers")) { _ = savedServers.remove(id: savedMatch.id) }
+                    } else {
+                        Button(L10n.text("Save server")) {
+                            if savedServers.toggleBookmark(for: server) == .needsEditor {
+                                addSaved()
+                            }
+                        }
+                    }
+                }
+                if let root = server.project.root ?? server.cwd, server.cwdExists {
+                    Divider()
+                    Button(L10n.text("Open in editor")) {
+                        Usage.record(.openEditor)
+                        EditorLauncher.open(root)
+                    }
+                    Button(L10n.text("Reveal in Finder")) {
+                        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: root)
+                    }
+                }
+                Divider()
+                Button(L10n.text(server.isPaused ? "Resume" : "Pause")) {
+                    if !server.isPaused { Usage.record(.pause) }
+                    monitor.togglePause(server)
+                }
+                Button(L10n.text("Stop"), role: .destructive) {
+                    Usage.record(.stop)
+                    monitor.stop(server)
+                }
+            }
+        }
     }
 
     @ViewBuilder private func context(status: ServerStatus) -> some View {

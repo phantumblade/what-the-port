@@ -81,7 +81,8 @@ struct LocalizationTests {
         let name = try #require(L10n.resourceBundle.localizations.first {
             $0.caseInsensitiveCompare(language.rawValue) == .orderedSame
         })
-        let url = L10n.resourceBundle.bundleURL.appendingPathComponent("\(name).lproj/Localizable.strings")
+        let root = L10n.resourceBundle.resourceURL ?? L10n.resourceBundle.bundleURL
+        let url = root.appendingPathComponent("\(name).lproj/Localizable.strings")
         return try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: url), options: [], format: nil) as? [String: String])
     }
 

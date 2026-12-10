@@ -5,12 +5,21 @@ struct ServerDetailView: View {
     let server: Server
     @ObservedObject var monitor: ServerMonitor
     @ObservedObject var github: GitHubLookup
+    var savedServers: SavedServersModel?
+    var editSaved: (SavedServer) -> Void
+    var saveServerInEditor: (Server) -> Void
     let back: () -> Void
 
-    init(server: Server, monitor: ServerMonitor, back: @escaping () -> Void) {
+    init(server: Server, monitor: ServerMonitor, savedServers: SavedServersModel? = nil,
+         editSaved: @escaping (SavedServer) -> Void = { _ in },
+         saveServerInEditor: @escaping (Server) -> Void = { _ in },
+         back: @escaping () -> Void) {
         self.server = server
         self.monitor = monitor
         self.github = monitor.github
+        self.savedServers = savedServers
+        self.editSaved = editSaved
+        self.saveServerInEditor = saveServerInEditor
         self.back = back
     }
 
@@ -57,6 +66,17 @@ struct ServerDetailView: View {
                         .foregroundStyle(Theme.text3)
                     }
                     HStack(spacing: 6) {
+                        if server.container == nil, let savedServers {
+                            let saved = savedServers.matching(server)
+                            IconButton(
+                                systemName: saved != nil ? "bookmark.fill" : "bookmark",
+                                help: L10n.text(saved != nil ? "Remove from saved servers" : "Save server")
+                            ) {
+                                if savedServers.toggleBookmark(for: server) == .needsEditor {
+                                    saveServerInEditor(server)
+                                }
+                            }
+                        }
                         IconButton(systemName: "arrow.clockwise", help: restartHelp) {
                             Usage.record(.restart)
                             monitor.restart(server)
@@ -315,6 +335,15 @@ struct ServerDetailView: View {
                 }
                 if let workspace = server.paneWorkspace {
                     Button(L10n.text("Open in Pane")) { NSWorkspace.shared.open(workspace.link) }
+                }
+                if server.container == nil, let savedServers {
+                    Divider()
+                    if let saved = savedServers.matching(server) {
+                        Button(L10n.text("Edit saved server…")) { editSaved(saved) }
+                        Button(L10n.text("Remove from saved servers")) { _ = savedServers.remove(id: saved.id) }
+                    } else {
+                        Button(L10n.text("Save server…")) { saveServerInEditor(server) }
+                    }
                 }
             } label: {
                 Image(systemName: "ellipsis")

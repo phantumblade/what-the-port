@@ -2242,3 +2242,286 @@
   line-height: 14px;
   color: #ebebf54d;
 }
+
+
+/* Saved servers section & editor (SavedServersView.swift) */
+.savedEmptyBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 16px;
+}
+
+.savedEmptyLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgb(235 235 245 / 60%);
+}
+
+.savedEmptyLabel svg {
+  color: rgb(235 235 245 / 40%);
+}
+
+.savedGroupHeader {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.savedAddBtn {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background-color: #ffffff14;
+  color: rgb(235 235 245 / 70%);
+  transition: background-color 0.12s ease;
+}
+
+.savedAddBtn:hover {
+  background-color: #ffffff1f;
+  color: #f5f5f7;
+}
+
+.rowList[data-has-saved='true'] {
+  max-height: 236px;
+  overflow-y: auto;
+}
+
+.savedRows {
+  display: flex;
+  flex-direction: column;
+  max-height: 156px;
+  overflow-y: auto;
+}
+
+.savedServerRow[data-stopped='true']:not(:hover) {
+  opacity: 0.85;
+}
+
+.savedStatusIdle {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.savedServerRow:hover .savedStatusIdle,
+.savedServerRow:focus-within .savedStatusIdle {
+  display: none;
+}
+
+.savedTrailing {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.savedEditHover {
+  display: none;
+}
+
+.savedServerRow:hover .savedEditHover,
+.savedServerRow:focus-within .savedEditHover {
+  display: flex;
+}
+
+.savedPlayBtn {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background-color: #ffffff14;
+  transition: background-color 0.12s ease;
+}
+
+.savedPlayBtn:hover {
+  background-color: #ffffff26;
+}
+
+@media (hover: none) {
+  .savedServerRow .savedStatusIdle {
+    display: none;
+  }
+
+  .savedServerRow .rowActions,
+  .savedServerRow .savedEditHover {
+    display: flex;
+  }
+}
+
+.savedForm {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px;
+}
+
+.savedPrefill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background-color: #ffffff14;
+  font-size: 11px;
+  font-weight: 500;
+  color: #f5f5f7;
+}
+
+.savedPrefill select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+
+.savedFieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.savedField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.savedField > span {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  color: rgb(235 235 245 / 60%);
+}
+
+.savedField input {
+  min-width: 0;
+  width: 100%;
+  height: 30px;
+  box-sizing: border-box;
+  border: 0.5px solid #ffffff1a;
+  border-radius: 7px;
+  background-color: #ffffff14;
+  color: #f5f5f7;
+  padding: 0 9px;
+  font: 13px/16px 'Geist', sans-serif;
+  transition: border-color 0.12s ease;
+}
+
+.savedField input::placeholder {
+  color: rgb(235 235 245 / 40%);
+}
+
+.savedField input:focus-visible {
+  outline: none;
+  border: 1px solid rgb(235 235 245 / 60%);
+}
+
+.monoInput {
+  font-family: 'Geist Mono', ui-monospace, monospace !important;
+}
+
+.savedFolder {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.savedFolder .savedField {
+  flex: 1;
+}
+
+.savedFolder > button {
+  flex-shrink: 0;
+  height: 30px;
+}
+
+.savedCommandRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.savedCommandRow > .savedField:first-child {
+  flex: 1;
+}
+
+.savedPortField {
+  width: 84px;
+  flex-shrink: 0;
+}
+
+.savedDetected {
+  font-size: 11px;
+  line-height: 14px;
+  color: rgb(235 235 245 / 40%);
+}
+
+.savedWarn {
+  font-size: 11px;
+  line-height: 14px;
+  color: #ffb224;
+}
+
+.savedHint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 15px;
+  color: rgb(235 235 245 / 40%);
+}
+
+.savedPickerList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+}
+
+.savedPickerItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.savedPickerItem:hover,
+.savedPickerItem:focus-visible {
+  outline: none;
+  background-color: #ffffff14;
+}
+
+.savedPickerPath {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: #f5f5f7;
+}
+
+.savedPickerMeta {
+  font-size: 11px;
+  color: rgb(235 235 245 / 50%);
+}
+
+.popover .primaryAction:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

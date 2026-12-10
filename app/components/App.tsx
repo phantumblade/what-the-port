@@ -31,7 +31,14 @@ import {
 // A working copy of the WhatThePort popover. Scrolling picks the view for each
 // section; clicking around works like the real app until the next section.
 
-type View = { name: 'list' } | { name: 'detail'; port: string } | { name: 'cleanUp' } | { name: 'pauseMany' }
+type SavedProfile = { id: number; name: string; directory: string; port: string; command: string; framework?: string }
+
+type View =
+  | { name: 'savedEditor'; id?: number; prefillPort?: string }
+  | { name: 'list' }
+  | { name: 'detail'; port: string }
+  | { name: 'cleanUp' }
+  | { name: 'pauseMany' }
 
 const SECTION_VIEWS: View[] = [
   { name: 'list' },
@@ -49,8 +56,48 @@ const opensPopover = (section: number) => section !== GET_IT && section !== TERM
 
 const ramShare = (mb: number) => `${((mb / SYSTEM_MEMORY) * 100).toFixed(1)}%`
 
-const suggested = (running: string[], paused: string[] = []) =>
-  SERVERS.filter((s) => s.cleanUp?.suggested && running.includes(s.port) && !paused.includes(s.port)).map((s) => s.port)
+const normalizeDemoDir = (dir: string) => dir.trim().replace(/\/+$/, '')
+
+function matchesSavedProfile(profile: SavedProfile, server: Server) {
+  if (server.container || server.port !== profile.port) return false
+  const serverDir = server.info.find(([k]) => k === 'Folder')?.[1]
+  if (!serverDir) return true
+  const a = normalizeDemoDir(profile.directory)
+  const b = normalizeDemoDir(serverDir)
+  return a === b || b.startsWith(`${a}/`)
+}
+
+function synthesizeSavedServer(profile: SavedProfile): Server {
+  return {
+    port: profile.port,
+    name: profile.name,
+    branch: profile.name,
+    status: 'on',
+    memory: 248,
+    cpu: 3,
+    cpuNote: 'quiet',
+    uptime: 'up <1m',
+    startedMinutesAgo: 0,
+    context: { text: `${profile.name.replaceAll('-', ' ')} · up <1m` },
+    lines: (l) => ({
+      context: `${profile.name.replaceAll('-', ' ')} · ${l.format('up %@', l.duration(0, true))}`,
+      running: l.duration(0),
+    }),
+    chart: 'steady',
+    spark: 'M0 12 L4 11.5 L8 12 L12 11 L16 11.5 L20 11 L24 11.5 L28 11 L32 10.5 L36 11 L40 10.5 L44 10.5',
+    processes: [{ pid: 61200 + profile.id, command: profile.command, memory: 248, cpu: 3 }],
+    info: [
+      ['Folder', profile.directory],
+      ...(profile.framework ? ([['Framework', profile.framework]] as [string, string][]) : []),
+      ['Command', profile.command],
+      ['PID', String(61200 + profile.id)],
+      ['Started', 'Just now'],
+    ],
+  }
+}
+
+const suggested = (allServers: Server[], running: string[], paused: string[] = []) =>
+  allServers.filter((s) => s.cleanUp?.suggested && running.includes(s.port) && !paused.includes(s.port)).map((s) => s.port)
 
 export function useDemo(section: number) {
   const [running, setRunning] = useState(() => SERVERS.map((s) => s.port))
@@ -59,7 +106,90 @@ export function useDemo(section: number) {
   const [view, setView] = useState<View>(SECTION_VIEWS[section])
   const [direction, setDirection] = useState(1)
   const [open, setOpen] = useState(opensPopover(section))
-  const [selected, setSelected] = useState(() => suggested(SERVERS.map((s) => s.port)))
+  const [selected, setSelected] = useState(() => suggested(SERVERS, SERVERS.map((s) => s.port)))
+  const [saved, setSaved] = useState<SavedProfile[]>([])
+  const [startingSaved, setStartingSaved] = useState<number[]>([])
+  const [spawnedServers, setSpawnedServers] = useState<Server[]>([])
+  const startTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
+  const nextSavedID = useRef(1)
+
+  const allKnownServers = [
+    ...SERVERS.filter((s) => !spawnedServers.some((c) => c.port === s.port)),
+    ...spawnedServers,
+  ]
+
+  useEffect(() => {
+    const timers = startTimers.current
+    return () => timers.forEach((t) => clearTimeout(t))
+  }, [])
+
+  const addSaved = useCallback((profile: Omit<SavedProfile, 'id'>) => {
+    const id = nextSavedID.current++
+    setSaved((current) => [...current, { ...profile, id }])
+    return id
+  }, [])
+
+  const updateSaved = useCallback((id: number, profile: Omit<SavedProfile, 'id'>) => {
+    setSaved((current) => current.map((p) => (p.id === id ? { ...profile, id } : p)))
+    setSpawnedServers((current) =>
+      current.map((s) => (s.processes[0]?.pid === 61200 + id ? synthesizeSavedServer({ ...profile, id }) : s)),
+    )
+  }, [])
+
+  const removeSaved = useCallback((id: number) => {
+    const timer = startTimers.current.get(id)
+    if (timer) {
+      clearTimeout(timer)
+      startTimers.current.delete(id)
+    }
+    setStartingSaved((current) => current.filter((x) => x !== id))
+    setSaved((current) => current.filter((p) => p.id !== id))
+  }, [])
+
+  const startSaved = useCallback((profile: SavedProfile) => {
+    if (startTimers.current.has(profile.id)) return
+    setStartingSaved((current) => [...current, profile.id])
+    const timer = setTimeout(() => {
+      startTimers.current.delete(profile.id)
+      setStartingSaved((current) => current.filter((x) => x !== profile.id))
+      if (SERVERS.some((s) => matchesSavedProfile(profile, s))) {
+        setSpawnedServers((current) => current.filter((s) => s.port !== profile.port))
+      } else {
+        setSpawnedServers((current) => [
+          ...current.filter((s) => s.port !== profile.port),
+          synthesizeSavedServer(profile),
+        ])
+      }
+      setRunning((current) => (current.includes(profile.port) ? current : [...current, profile.port]))
+      setPaused((current) => current.filter((p) => p !== profile.port))
+    }, 650)
+    startTimers.current.set(profile.id, timer)
+  }, [])
+
+  const stopSaved = useCallback((profile: SavedProfile) => {
+    const timer = startTimers.current.get(profile.id)
+    if (timer) {
+      clearTimeout(timer)
+      startTimers.current.delete(profile.id)
+    }
+    setStartingSaved((current) => current.filter((x) => x !== profile.id))
+    const ports = stoppedPorts(allKnownServers, [profile.port])
+    setRunning((current) => current.filter((p) => !ports.includes(p)))
+    setPaused((current) => current.filter((p) => !ports.includes(p)))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spawnedServers])
+
+  const toggleBookmark = useCallback((server: Server) => {
+    setSaved((current) => {
+      const existing = current.find((p) => matchesSavedProfile(p, server))
+      if (existing) return current.filter((p) => p.id !== existing.id)
+      const id = nextSavedID.current++
+      const directory = server.info.find(([k]) => k === 'Folder')?.[1] ?? `~/Code/${server.name}`
+      const command = server.info.find(([k]) => k === 'Command')?.[1] ?? 'npm run dev'
+      const framework = server.info.find(([k]) => k === 'Framework')?.[1]
+      return [...current, { id, name: server.name, directory, port: server.port, command, framework }]
+    })
+  }, [])
   const previous = useRef(section)
 
   useEffect(() => {
@@ -68,7 +198,7 @@ export function useDemo(section: number) {
     previous.current = section
     setView(SECTION_VIEWS[section])
     setOpen(opensPopover(section))
-    setSelected(suggested(running, paused))
+    setSelected(suggested(allKnownServers, running, paused))
     // `running` and `paused` intentionally omitted: stopping a server shouldn't reset the view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section])
@@ -76,15 +206,16 @@ export function useDemo(section: number) {
   const go = useCallback(
     (next: View, dir: number) => {
       setDirection(dir)
-      if (next.name === 'cleanUp') setSelected(suggested(running, paused))
+      if (next.name === 'cleanUp') setSelected(suggested(allKnownServers, running, paused))
       if (next.name === 'pauseMany') setSelected([])
       setView(next)
     },
-    [running, paused],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [running, paused, spawnedServers],
   )
 
   const stop = useCallback((selectedPorts: string[]) => {
-    const ports = stoppedPorts(SERVERS, selectedPorts)
+    const ports = stoppedPorts(allKnownServers, selectedPorts)
     setRunning((current) => current.filter((port) => !ports.includes(port)))
     setSelected((current) => current.filter((port) => !ports.includes(port)))
     setPaused((current) => current.filter((port) => !ports.includes(port)))
@@ -95,30 +226,35 @@ export function useDemo(section: number) {
       }
       return current
     })
-  }, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spawnedServers])
 
   const restartAll = useCallback(() => {
     const all = SERVERS.map((s) => s.port)
+    setSpawnedServers([])
     setRunning(all)
     setPaused([])
-    setSelected(suggested(all))
+    setSelected(suggested(SERVERS, all))
   }, [])
 
   // Ports served by one process pause together, as they stop together.
   const togglePause = useCallback((port: string) => {
-    const ports = stoppedPorts(SERVERS, [port])
+    const ports = stoppedPorts(allKnownServers, [port])
     setPaused((current) => (current.includes(port) ? current.filter((p) => !ports.includes(p)) : [...current, ...ports]))
-  }, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spawnedServers])
 
   const pause = useCallback((ports: string[]) => {
-    const all = stoppedPorts(SERVERS, ports)
+    const all = stoppedPorts(allKnownServers, ports)
     setPaused((current) => [...current, ...all.filter((port) => !current.includes(port))])
-  }, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spawnedServers])
 
   const resume = useCallback((port: string) => {
-    const ports = stoppedPorts(SERVERS, [port])
+    const ports = stoppedPorts(allKnownServers, [port])
     setPaused((current) => current.filter((p) => !ports.includes(p)))
-  }, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spawnedServers])
 
   const toggleSelected = useCallback((port: string) => {
     setSelected((current) => (current.includes(port) ? current.filter((p) => p !== port) : [...current, port]))
@@ -128,7 +264,7 @@ export function useDemo(section: number) {
   const shown: View = view.name === 'detail' && !running.includes(view.port) ? { name: 'list' } : view
 
   return {
-    running: SERVERS.filter((s) => running.includes(s.port)).map((s) => (paused.includes(s.port) ? pausedServer(s) : s)),
+    running: allKnownServers.filter((s) => running.includes(s.port)).map((s) => (paused.includes(s.port) ? pausedServer(s) : s)),
     view: shown,
     direction,
     open,
@@ -143,6 +279,14 @@ export function useDemo(section: number) {
     pause,
     resume,
     restartAll,
+    saved,
+    startingSaved,
+    addSaved,
+    updateSaved,
+    removeSaved,
+    startSaved,
+    stopSaved,
+    toggleBookmark,
   }
 }
 
@@ -181,7 +325,9 @@ export function AppPopover({ demo, language = 'en', cloud }: { demo: Demo; langu
   const { view, direction } = demo
   const l = localizer(language)
   const key =
-    view.name === 'detail'
+    view.name === 'savedEditor'
+      ? `savedEditor-${view.id ?? view.prefillPort ?? 'new'}`
+      : view.name === 'detail'
       ? `detail-${view.port}`
       : demo.running.length
         ? 'list'
@@ -189,7 +335,11 @@ export function AppPopover({ demo, language = 'en', cloud }: { demo: Demo; langu
 
   let content: ReactNode
   if (view.name === 'detail') content = <DetailView demo={demo} server={demo.running.find((s) => s.port === view.port)!} l={l} />
-  else content = <ListView demo={demo} l={l} cloud={cloud} />
+  else if (view.name === 'savedEditor') {
+    const existing = view.id !== undefined ? demo.saved.find((p) => p.id === view.id) : undefined
+    const prefill = view.prefillPort ? SERVERS.find((s) => s.port === view.prefillPort) : undefined
+    content = <SavedProfileEditor demo={demo} l={l} existing={existing} prefill={prefill} />
+  } else content = <ListView demo={demo} l={l} cloud={cloud} />
 
   return (
     <Frame viewKey={key}>
@@ -443,7 +593,7 @@ function ListView({ demo, l, cloud }: { demo: Demo; l: Localizer; cloud?: CloudS
         </div>
       )}
 
-      <div className={`${styles.popSection} ${styles.rowList}`}>
+      <div className={`${styles.popSection} ${styles.rowList}`} data-has-saved={!selecting && demo.saved.length > 0}>
         {!demo.running.length && (
           <div className={styles.emptyState}>
             <DotGrid size={48} />
@@ -518,8 +668,13 @@ function ListView({ demo, l, cloud }: { demo: Demo; l: Localizer; cloud?: CloudS
                   </span>
                 </span>
                 <span className={styles.rowMain}>
-                  <span className={styles.rowName} title={s.branch}>
-                    {shortBranch(s.branch).replaceAll('-', ' ')}
+                  <span className={styles.rowTop}>
+                    <span className={styles.rowName} title={s.branch}>
+                      {shortBranch(s.branch).replaceAll('-', ' ')}
+                    </span>
+                    {!s.container && demo.saved.some((p) => matchesSavedProfile(p, s)) && (
+                      <BookmarkMark filled size={9} title={l.text('Saved')} />
+                    )}
                   </span>
                   <span className={styles.rowSub} style={{ color: s.context.tone === 'amber' ? AMBER : '#EBEBF599' }}>
                     {!cleaning && s.working && s.context.agent && (
@@ -594,6 +749,8 @@ function ListView({ demo, l, cloud }: { demo: Demo; l: Localizer; cloud?: CloudS
           </Fragment>
         ))}
       </div>
+
+      {!selecting && <SavedProfiles demo={demo} l={l} />}
 
       {!demo.running.length ? (
         <div className={`${styles.popSection} ${styles.actions}`}>
@@ -757,8 +914,8 @@ function DetailView({ demo, server, l }: { demo: Demo; server: Server; l: Locali
               {server.port}
             </span>
           </span>
-          <span className={styles.popDisplay} style={{ gap: 10 }}>
-            <span className={styles.t3}>
+          <span className={styles.popDisplay} style={{ gap: 10, minWidth: 0 }}>
+            <span className={`${styles.t3} ${styles.ellipsis}`}>
               {restarting
                 ? 'restarting…'
                 : isPaused
@@ -768,6 +925,17 @@ function DetailView({ demo, server, l }: { demo: Demo; server: Server; l: Locali
                     : l.format('Running for %@', server.lines(l).running)}
             </span>
             <span className={styles.popDisplay}>
+              {!server.container && (
+                <button
+                  type="button"
+                  className={styles.control}
+                  aria-label={l.text(demo.saved.some((p) => matchesSavedProfile(p, server)) ? 'Remove from saved servers' : 'Save server')}
+                  title={l.text(demo.saved.some((p) => matchesSavedProfile(p, server)) ? 'Remove from saved servers' : 'Save server')}
+                  onClick={() => demo.toggleBookmark(server)}
+                >
+                  <BookmarkMark filled={demo.saved.some((p) => matchesSavedProfile(p, server))} size={12} />
+                </button>
+              )}
               <button
                 type="button"
                 className={styles.control}
@@ -1043,4 +1211,487 @@ const REASON_ICONS = {
       />
     </svg>
   ),
+}
+
+
+function BookmarkMark({ filled, size = 11, title }: { filled?: boolean; size?: number; title?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" aria-hidden={!title} role={title ? 'img' : undefined}>
+      {title && <title>{title}</title>}
+      <path
+        d="M3 1.75h6c.41 0 .75.34.75.75v8l-3.75-2.4-3.75 2.4v-8c0-.41.34-.75.75-.75Z"
+        fill={filled ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+const SAMPLE_PROJECTS: { directory: string; name: string; port: string; command: string; framework: string }[] = [
+  { directory: '~/Projects/portfolio', name: 'portfolio', port: '4321', command: 'npm run dev', framework: 'Astro 5' },
+  { directory: '~/Projects/billing-api', name: 'billing-api', port: '8080', command: 'uv run fastapi dev', framework: 'FastAPI' },
+  { directory: '~/Sites/docs', name: 'docs', port: '5174', command: 'pnpm run dev', framework: 'Vite 6' },
+]
+
+function shortFolderPath(path: string) {
+  const parts = path.split('/')
+  if (parts.length <= 3) return path
+  return `${parts[0]}/…/${parts.slice(-2).join('/')}`
+}
+
+// Recipes stay in this demo's React state; no commands or visitor files are accessed.
+function SavedProfiles({ demo, l }: { demo: Demo; l: Localizer }) {
+  const [flash, trigger] = useFlash()
+
+  if (demo.saved.length === 0) {
+    return (
+      <section className={`${styles.popSection} ${styles.savedEmptyBar}`} aria-label={l.text('Saved servers')}>
+        <span className={styles.savedEmptyLabel}>
+          <BookmarkMark size={10} />
+          <span>{l.text('Saved servers')}</span>
+        </span>
+        <button
+          type="button"
+          className={styles.savedAddBtn}
+          aria-label={l.text('Add saved server')}
+          title={l.text('Add saved server')}
+          onClick={() => demo.go({ name: 'savedEditor' }, 1)}
+        >
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+            <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </button>
+      </section>
+    )
+  }
+
+  return (
+    <section className={`${styles.popSection} ${styles.rowList}`} aria-label={l.text('Saved servers')}>
+      <div className={styles.savedGroupHeader}>
+        <span className={styles.serverGroupTitle}>{l.text('Saved servers')}</span>
+        <span className={styles.serverGroupMemory}>{demo.saved.length}</span>
+        <span style={{ flex: 1 }} />
+        <button
+          type="button"
+          className={styles.savedAddBtn}
+          aria-label={l.text('Add saved server')}
+          title={l.text('Add saved server')}
+          onClick={() => demo.go({ name: 'savedEditor' }, 1)}
+        >
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+            <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div className={styles.savedRows}>
+        {demo.saved.map((profile) => {
+          const live = demo.running.find((s) => matchesSavedProfile(profile, s))
+          const isRunning = Boolean(live)
+          const isStarting = demo.startingSaved.includes(profile.id)
+          const color = isRunning ? portColor(profile.port) : 'rgb(235 235 245 / 40%)'
+
+          return (
+            <div
+              key={profile.id}
+              role="button"
+              tabIndex={0}
+              className={`${styles.serverRow} ${styles.savedServerRow}`}
+              data-interactive
+              data-stopped={!isRunning && !isStarting}
+              onClick={() => {
+                if (live) demo.go({ name: 'detail', port: live.port }, 1)
+                else demo.go({ name: 'savedEditor', id: profile.id }, 1)
+              }}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault()
+                  if (live) demo.go({ name: 'detail', port: live.port }, 1)
+                  else demo.go({ name: 'savedEditor', id: profile.id }, 1)
+                }
+              }}
+            >
+              <span className={styles.portLabel}>
+                {isStarting ? (
+                  <FlickerSpinner grids={LOADING_GRIDS} variant="5x5" size={10} onColor="rgb(235 235 245 / 60%)" offColor="rgb(235 235 245 / 12%)" title={l.text('Starting…')} />
+                ) : (
+                  <Colon state={live ? live.status : isRunning ? 'on' : 'idle'} color={color} />
+                )}
+                <span className={styles.rowPort} style={{ color: isStarting ? 'rgb(235 235 245 / 60%)' : color }}>
+                  {profile.port}
+                </span>
+              </span>
+              <span className={styles.rowMain}>
+                <span className={styles.rowName} title={profile.name}>
+                  {profile.name}
+                </span>
+                <span className={styles.rowSub} style={{ color: '#EBEBF599' }}>
+                  {flash === String(profile.id) ? (
+                    <span className={styles.ellipsis}>{`Opened localhost:${profile.port}`}</span>
+                  ) : isStarting ? (
+                    <span className={styles.ellipsis}>{l.text('Starting…')}</span>
+                  ) : (
+                    <span className={styles.ellipsis} dir="ltr">
+                      <span className={styles.mono}>{profile.command}</span>
+                      <span className={styles.t3}>
+                        {live ? ` · ${formatMemory(live.memory)}` : ` · ${shortFolderPath(profile.directory)}`}
+                      </span>
+                    </span>
+                  )}
+                </span>
+              </span>
+
+              {isRunning ? (
+                <>
+                  <span className={styles.savedStatusIdle}>
+                    <span className={`${styles.caption} ${styles.t3}`}>{l.text('Running')}</span>
+                  </span>
+                  <span className={styles.rowActions}>
+                    <button
+                      type="button"
+                      className={styles.rowAction}
+                      aria-label={l.format('Edit %@', profile.name)}
+                      title={l.text('Edit')}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        demo.go({ name: 'savedEditor', id: profile.id }, 1)
+                      }}
+                    >
+                      <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden>
+                        <path d="m3 10 7-7 3 3-7 7-4 1 1-4Z M9 4l3 3" fill="none" stroke="rgb(245 245 247 / 80%)" strokeWidth="1.4" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.rowAction}
+                      aria-label={l.text('Stop')}
+                      title={l.text('Stop')}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        demo.stopSaved(profile)
+                      }}
+                    >
+                      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+                        <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" fill="rgb(245 245 247 / 80%)" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.rowAction}
+                      aria-label={l.text('Open in browser')}
+                      title={l.text('Open in browser')}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        trigger(String(profile.id))
+                      }}
+                    >
+                      <OpenIcon />
+                    </button>
+                  </span>
+                </>
+              ) : isStarting ? (
+                <span className={styles.rowActions}>
+                  <button
+                    type="button"
+                    className={styles.rowAction}
+                    aria-label={l.text('Stop')}
+                    title={l.text('Stop')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      demo.stopSaved(profile)
+                    }}
+                  >
+                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+                      <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" fill="rgb(245 245 247 / 80%)" />
+                    </svg>
+                  </button>
+                </span>
+              ) : (
+                <span className={styles.savedTrailing}>
+                  <button
+                    type="button"
+                    className={`${styles.rowAction} ${styles.savedEditHover}`}
+                    aria-label={l.format('Edit %@', profile.name)}
+                    title={l.text('Edit')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      demo.go({ name: 'savedEditor', id: profile.id }, 1)
+                    }}
+                  >
+                    <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden>
+                      <path d="m3 10 7-7 3 3-7 7-4 1 1-4Z M9 4l3 3" fill="none" stroke="rgb(245 245 247 / 80%)" strokeWidth="1.4" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.savedPlayBtn}
+                    aria-label={l.format('Start %@', profile.name)}
+                    title={l.text('Start')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      demo.startSaved(profile)
+                    }}
+                  >
+                    <PlayIcon color="rgb(245 245 247 / 80%)" />
+                  </button>
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function SavedProfileEditor({ demo, l, existing, prefill }: { demo: Demo; l: Localizer; existing?: SavedProfile; prefill?: Server }) {
+  const [name, setName] = useState(existing?.name ?? prefill?.name ?? '')
+  const [directory, setDirectory] = useState(existing?.directory ?? prefill?.info.find(([k]) => k === 'Folder')?.[1] ?? '')
+  const [port, setPort] = useState(existing?.port ?? prefill?.port ?? '')
+  const [command, setCommand] = useState(existing?.command ?? prefill?.info.find(([k]) => k === 'Command')?.[1] ?? '')
+  const [framework, setFramework] = useState<string | undefined>(existing?.framework ?? prefill?.info.find(([k]) => k === 'Framework')?.[1])
+  const [lastSample, setLastSample] = useState<(typeof SAMPLE_PROJECTS)[number] | null>(null)
+  const [choosingFolder, setChoosingFolder] = useState(false)
+  const folderTrigger = useRef<HTMLButtonElement>(null)
+  const folderChoice = useRef<HTMLButtonElement>(null)
+  const back = () => demo.go({ name: 'list' }, -1)
+
+  const unsavedRunning = demo.running.filter((s) => !s.container && !demo.saved.some((p) => matchesSavedProfile(p, s)))
+
+  const applySampleProject = (sample: (typeof SAMPLE_PROJECTS)[number]) => {
+    setDirectory(sample.directory)
+    setFramework(sample.framework)
+    if (!name.trim() || name === lastSample?.name) setName(sample.name)
+    if (!command.trim() || command === lastSample?.command) setCommand(sample.command)
+    if (!port.trim() || port === lastSample?.port) setPort(sample.port)
+    setLastSample(sample)
+    setChoosingFolder(false)
+    requestAnimationFrame(() => folderTrigger.current?.focus())
+  }
+
+  const closeFolderPicker = () => {
+    setChoosingFolder(false)
+    requestAnimationFrame(() => folderTrigger.current?.focus())
+  }
+
+  useEffect(() => {
+    if (choosingFolder) folderChoice.current?.focus()
+  }, [choosingFolder])
+
+  // Folder existence is simulated in the web demo: accept ~/... or /... paths.
+  const folderValid = directory.trim().startsWith('/') || directory.trim().startsWith('~/')
+  const valid =
+    name.trim().length > 0 &&
+    folderValid &&
+    /^\d+$/.test(port.trim()) &&
+    Number(port.trim()) >= 1 &&
+    Number(port.trim()) <= 65535 &&
+    command.trim().length > 0
+
+  if (choosingFolder) {
+    return (
+      <div
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            closeFolderPicker()
+          }
+        }}
+      >
+        <div className={styles.popHead}>
+          <Header title={l.text('Choose Folder')} onBack={closeFolderPicker} backLabel={l.text('Back')} />
+        </div>
+        <div className={`${styles.popSection} ${styles.savedPickerList}`}>
+          {SAMPLE_PROJECTS.map((sample, idx) => (
+            <button
+              key={sample.directory}
+              ref={idx === 0 ? folderChoice : undefined}
+              type="button"
+              className={styles.savedPickerItem}
+              onClick={() => applySampleProject(sample)}
+              dir="ltr"
+            >
+              <span className={styles.savedPickerPath}>{sample.directory}</span>
+              <span className={styles.savedPickerMeta}>
+                {sample.framework} · {sample.command}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className={`${styles.popSection} ${styles.actions}`}>
+          <button type="button" className={styles.secondaryAction} onClick={closeFolderPicker}>
+            {l.text('Cancel')}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!valid) return
+        const payload = {
+          name: name.trim(),
+          directory: directory.trim(),
+          port: String(Number(port.trim())),
+          command: command.trim(),
+          framework,
+        }
+        if (existing) demo.updateSaved(existing.id, payload)
+        else demo.addSaved(payload)
+        back()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          back()
+        }
+      }}
+    >
+      <div className={styles.popHead} style={{ paddingBottom: 12 }}>
+        <Header title={l.text(existing ? 'Edit saved server' : 'New saved server')} onBack={back} backLabel={l.text('Back')} />
+      </div>
+      <div className={`${styles.popSection} ${styles.savedForm}`}>
+        {!existing && unsavedRunning.length > 0 && (
+          <label className={styles.savedPrefill}>
+            <span>{l.text('Fill from running server')}</span>
+            <Chevron direction="down" />
+            <select
+              aria-label={l.text('Fill from running server')}
+              value=""
+              onChange={(e) => {
+                const chosen = unsavedRunning.find((s) => s.port === e.target.value)
+                if (!chosen) return
+                setName(chosen.name)
+                setDirectory(chosen.info.find(([k]) => k === 'Folder')?.[1] ?? `~/Code/${chosen.name}`)
+                setPort(chosen.port)
+                setCommand(chosen.info.find(([k]) => k === 'Command')?.[1] ?? 'npm run dev')
+                setFramework(chosen.info.find(([k]) => k === 'Framework')?.[1])
+              }}
+            >
+              <option value="" disabled>
+                {l.text('Fill from running server')}
+              </option>
+              {unsavedRunning.map((s) => (
+                <option key={s.port} value={s.port}>
+                  :{s.port} {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <label className={styles.savedField}>
+          <span>{l.text('Name')}</span>
+          <input
+            aria-label={l.text('Name')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Portfolio"
+            autoComplete="off"
+          />
+        </label>
+
+        <div className={styles.savedFieldGroup}>
+          <div className={styles.savedFolder}>
+            <label className={styles.savedField}>
+              <span>{l.text('Folder')}</span>
+              <input
+                className={styles.monoInput}
+                aria-label={l.text('Folder')}
+                value={directory}
+                onChange={(e) => {
+                  const next = e.target.value
+                  setDirectory(next)
+                  const match = SAMPLE_PROJECTS.find((p) => p.directory === next.trim())
+                  setFramework(match?.framework)
+                  if (match) {
+                    if (!name.trim() || name === lastSample?.name) setName(match.name)
+                    if (!command.trim() || command === lastSample?.command) setCommand(match.command)
+                    if (!port.trim() || port === lastSample?.port) setPort(match.port)
+                    setLastSample(match)
+                  }
+                }}
+                placeholder="~/Projects/portfolio"
+                onBlur={() => {
+                  const match = SAMPLE_PROJECTS.find((p) => p.directory === directory.trim())
+                  if (!match) return
+                  if (!name.trim()) setName(match.name)
+                  if (!command.trim()) setCommand(match.command)
+                  if (!port.trim()) setPort(match.port)
+                }}
+                autoComplete="off"
+                dir="ltr"
+              />
+            </label>
+            <button ref={folderTrigger} type="button" className={styles.secondaryAction} onClick={() => setChoosingFolder(true)}>
+              {l.text('Choose Folder')}…
+            </button>
+          </div>
+          {directory.trim().length > 0 && !folderValid ? (
+            <span className={styles.savedWarn}>{l.text('Folder not found')}</span>
+          ) : framework ? (
+            <span className={styles.savedDetected}>{l.format('Detected %@', framework)}</span>
+          ) : null}
+        </div>
+
+        <div className={styles.savedCommandRow}>
+          <label className={styles.savedField}>
+            <span>{l.text('Command')}</span>
+            <input
+              className={styles.monoInput}
+              aria-label={l.text('Command')}
+              value={command}
+              onChange={(e) => setCommand(e.target.value)}
+              placeholder="npm run dev"
+              autoComplete="off"
+              dir="ltr"
+            />
+          </label>
+          <label className={`${styles.savedField} ${styles.savedPortField}`}>
+            <span>{l.text('Port')}</span>
+            <input
+              className={styles.monoInput}
+              aria-label={l.text('Port')}
+              value={port}
+              onChange={(e) => setPort(e.target.value)}
+              placeholder="3000"
+              autoComplete="off"
+              dir="ltr"
+            />
+          </label>
+        </div>
+
+        <p className={styles.savedHint}>{l.text('Runs in your login shell. Keep tokens and secrets out of the command.')}</p>
+      </div>
+      <div className={`${styles.popSection} ${styles.actions}`}>
+        {existing && (
+          <button
+            type="button"
+            className={`${styles.control} ${styles.controlStop}`}
+            style={{ width: 30, height: 30, borderRadius: 8 }}
+            aria-label={l.format('Remove %@', existing.name)}
+            title={l.text('Remove')}
+            onClick={() => {
+              demo.removeSaved(existing.id)
+              back()
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden>
+              <path d="M2.5 4h9M5 4V2.8c0-.4.3-.8.8-.8h2.4c.5 0 .8.4.8.8V4m-5.2 0 .5 7.2c0 .5.4.8.9.8h3.6c.5 0 .9-.3.9-.8L10.2 4" fill="none" stroke="#FF6961" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
+        <button type="button" className={styles.secondaryAction} onClick={back}>
+          {l.text('Cancel')}
+        </button>
+        <button type="submit" className={styles.primaryAction} disabled={!valid}>
+          {l.text('Save')}
+        </button>
+      </div>
+    </form>
+  )
 }

@@ -13,6 +13,8 @@ enum Main {
 
 struct WhatThePortApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
+    @State private var savedServers = SavedServersModel()
+
     /// Not observed here: each window observes it, and an observed monitor would
     /// rebuild every scene, menu bar icon included, on every scan (issue #58).
     /// SwiftUI creates the App once, so a plain reference keeps it alive.
@@ -24,6 +26,9 @@ struct WhatThePortApp: App {
         // Initialize AppKit for snapshot mode without overriding its appearance.
         _ = NSApplication.shared
         let monitor = ServerMonitor()
+        if let initialSaved = try? SavedServerStore().load() {
+            monitor.savedPorts = Set(initialSaved.map(\.port))
+        }
         self.monitor = monitor
         if let index = CommandLine.arguments.firstIndex(of: "--snapshot-onboarding") {
             let directory = CommandLine.arguments.dropFirst(index + 1).first ?? FileManager.default.currentDirectoryPath
@@ -45,9 +50,9 @@ struct WhatThePortApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            LocalizedView { PopoverRoot(monitor: monitor) }
+            LocalizedView { PopoverRoot(monitor: monitor, savedServers: savedServers) }
         } label: {
-            LocalizedView { MenuBarLabel(monitor: monitor, menuBar: monitor.menuBar) }
+            LocalizedView { MenuBarLabel(monitor: monitor, menuBar: monitor.menuBar, savedServers: savedServers) }
         }
         .menuBarExtraStyle(.window)
 
@@ -116,6 +121,7 @@ struct OnboardingContainer: View {
 struct MenuBarLabel: View {
     let monitor: ServerMonitor
     @ObservedObject var menuBar: MenuBarIconState
+    var savedServers: SavedServersModel? = nil
     @AppStorage(Preferences.iconStyle) private var iconStyle = Preferences.IconStyle.colonCount.rawValue
     @AppStorage(Preferences.onboarded) private var onboarded = false
     @AppStorage(Preferences.usageAsked) private var usageAsked = false
@@ -142,7 +148,7 @@ struct MenuBarLabel: View {
                     openWindow(id: "settings")
                 }
                 AppDelegate.openSettings = openSettings
-                StatusItemMenu.install(monitor: monitor, openSettings: openSettings)
+                StatusItemMenu.install(monitor: monitor, savedServers: savedServers, openSettings: openSettings)
                 AlertCenter.shared.openSettings = openSettings
                 // First launch: show onboarding once. After updating, ask about usage once.
                 guard !onboarded || !usageAsked, Bundle.main.bundleURL.pathExtension == "app" else { return }

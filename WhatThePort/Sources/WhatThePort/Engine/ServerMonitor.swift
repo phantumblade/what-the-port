@@ -67,6 +67,11 @@ final class ServerMonitor: ObservableObject {
     private var timer: Timer?
     private var timerInterval: TimeInterval = 0
     private var isScanning = false
+    private var pendingRescan = false
+    /// Root processes explicitly launched from Saved Servers (verified by startTime).
+    private var trackedRoots: [pid_t: Date] = [:]
+    /// Explicit ports configured in Saved Servers so low ports (< minPort) and cargo/go binaries show up.
+    var savedPorts: Set<Int> = []
     private var defaultsObserver: AnyCancellable?
     /// Servers we've already acted on in Clean up (notified or auto-stopped).
     private var handledCleanUps = Set<String>()
@@ -97,8 +102,10 @@ final class ServerMonitor: ObservableObject {
     var cleanUpMode: Preferences.CleanUpMode { Preferences.CleanUpMode(rawValue: defaults.string(forKey: Preferences.cleanUpMode) ?? "") ?? .ask }
 
     private var scanConfig: ScanConfig {
-        ScanConfig(minPort: minPort, maxPort: maxPort, allowlist: allowlist,
-                   protected: Set(defaults.stringArray(forKey: Preferences.protectedProcesses) ?? Preferences.defaultProtected),
+        trackedRoots = trackedRoots.filter { ProcessControl.isSameProcess($0.key, startedAt: $0.value) }
+        return ScanConfig(minPort: minPort, maxPort: maxPort, allowlist: allowlist,
+                          savedPorts: savedPorts, trackedRoots: trackedRoots,
+                          protected: Set(defaults.stringArray(forKey: Preferences.protectedProcesses) ?? Preferences.defaultProtected),
                    linkClaude: defaults.bool(forKey: Preferences.linkClaude),
                    linkCodex: defaults.bool(forKey: Preferences.linkCodex),
                    linkConductor: defaults.bool(forKey: Preferences.linkConductor),
@@ -137,9 +144,23 @@ final class ServerMonitor: ObservableObject {
         }
     }
 
+    func trackLaunchedRoot(pid: pid_t, startedAt: Date?) {
+        guard let startedAt else { return }
+        trackedRoots[pid] = startedAt
+    }
+
+    func requestScan() {
+        if isScanning {
+            pendingRescan = true
+        } else {
+            scan()
+        }
+    }
+
     func scan() {
         guard !isScanning else { return }
         isScanning = true
+        pendingRescan = false
         let config = scanConfig
         queue.async { [engine, appUsage, cpuSampler] in
             let result = engine.scan(config)
@@ -153,6 +174,10 @@ final class ServerMonitor: ObservableObject {
                 self.otherApps = apps
                 self.hasScanned = true
                 self.isScanning = false
+                if self.pendingRescan {
+                    self.pendingRescan = false
+                    self.scan()
+                }
                 if self.handlesAlerts {
                     AlertCenter.shared.evaluate(result, threshold: self.alertThreshold)
                     self.handleCleanUp()

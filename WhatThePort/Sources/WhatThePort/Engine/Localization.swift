@@ -65,7 +65,9 @@ enum L10n {
             // declared spelling rather than relying on filesystem case rules.
             if let name = resourceBundle.localizations.first(where: {
                 $0.caseInsensitiveCompare(language.rawValue) == .orderedSame
-            }), let bundle = Bundle(url: resourceBundle.bundleURL.appendingPathComponent("\(name).lproj")) {
+            }), let lprojURL = resourceBundle.url(forResource: name, withExtension: "lproj")
+                ?? Optional((resourceBundle.resourceURL ?? resourceBundle.bundleURL).appendingPathComponent("\(name).lproj")),
+               let bundle = Bundle(url: lprojURL) {
                 result[language] = bundle
             }
         }

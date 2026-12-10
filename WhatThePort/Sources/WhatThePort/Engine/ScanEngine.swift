@@ -4,6 +4,8 @@ struct ScanConfig {
     var minPort: Int
     var maxPort: Int
     var allowlist: Set<String>
+    var savedPorts: Set<Int> = []
+    var trackedRoots: [pid_t: Date] = [:]
     var protected: Set<String> = Set(Preferences.defaultProtected)
     var linkClaude = true
     var linkCodex = true
@@ -105,7 +107,7 @@ final class ScanEngine: @unchecked Sendable {
         // only asked about runtimes whose helper holds a port right now.
         var runtimeByPort: [Int: ContainerRuntime] = [:]
         var runtimeHelperPids = Set<pid_t>()
-        for socket in sockets.listening where socket.port >= config.minPort && socket.port <= config.maxPort {
+        for socket in sockets.listening where (socket.port >= config.minPort && socket.port <= config.maxPort) || config.savedPorts.contains(socket.port) {
             if let listener = processes[socket.pid], let runtime = runtime(of: listener) {
                 runtimeHelperPids.insert(socket.pid)
                 if config.showContainers { runtimeByPort[socket.port] = runtime }
@@ -138,7 +140,8 @@ final class ScanEngine: @unchecked Sendable {
 
         for socket in sockets.listening {
             guard !seenPorts.contains(socket.port) else { continue }
-            if socket.port >= config.minPort, socket.port <= config.maxPort, runtimeByPort[socket.port] != nil {
+            if ((socket.port >= config.minPort && socket.port <= config.maxPort) || config.savedPorts.contains(socket.port)),
+               runtimeByPort[socket.port] != nil {
                 // A runtime port with no container behind it is the runtime's own.
                 guard let container = containers[socket.port] else { continue }
                 let state = states[container.runtime]
@@ -153,11 +156,20 @@ final class ScanEngine: @unchecked Sendable {
             if runtimeHelperPids.contains(socket.pid) || (!config.showContainers && socket.command == "docker-proxy") {
                 continue
             }
-            guard socket.port >= config.minPort, socket.port <= config.maxPort else { continue }
+            let inSavedOrTracked = config.savedPorts.contains(socket.port)
+                || Self.isTrackedDescendant(socket.pid, in: processes, trackedRoots: config.trackedRoots)
+            guard (socket.port >= config.minPort && socket.port <= config.maxPort) || inSavedOrTracked else { continue }
             // If the first PID recorded on a shared/dual-stack port exited or isn't allowlisted,
             // fall back to another live allowlisted listener on the same port.
+            let isPermittedListener: (pid_t, String) -> Bool = { pid, comm in
+                if Self.isAllowed(comm, allowlist: config.allowlist) { return true }
+                if Self.isTrackedDescendant(pid, in: processes, trackedRoots: config.trackedRoots) { return true }
+                if config.savedPorts.contains(socket.port),
+                   Self.hasAllowedRunnerAncestor(pid, in: processes, allowlist: config.allowlist) { return true }
+                return false
+            }
             let chosen: (listener: ProcSnapshot, command: String)?
-            if Self.isAllowed(socket.command, allowlist: config.allowlist), let primary = processes[socket.pid] {
+            if isPermittedListener(socket.pid, socket.command), let primary = processes[socket.pid] {
                 chosen = (primary, socket.command)
             } else {
                 let peers = (sockets.listenerPidsByPort[socket.port] ?? []).sorted()
@@ -165,7 +177,7 @@ final class ScanEngine: @unchecked Sendable {
                     guard !runtimeHelperPids.contains(peerPid),
                           let peer = processes[peerPid],
                           (config.showContainers || peer.comm != "docker-proxy"),
-                          Self.isAllowed(peer.comm, allowlist: config.allowlist) else { return nil }
+                          isPermittedListener(peer.pid, peer.comm) else { return nil }
                     return (peer, peer.comm)
                 }.first
             }
@@ -331,6 +343,33 @@ final class ScanEngine: @unchecked Sendable {
             }
         }
         return result
+    }
+
+    private static func isTrackedDescendant(_ pid: pid_t, in processes: [pid_t: ProcSnapshot], trackedRoots: [pid_t: Date]) -> Bool {
+        guard !trackedRoots.isEmpty else { return false }
+        var current = pid
+        var visited = Set<pid_t>()
+        while visited.insert(current).inserted, let snap = processes[current] {
+            if let trackedStart = trackedRoots[current], abs(snap.startTime.timeIntervalSince(trackedStart)) < 0.05 {
+                return true
+            }
+            if snap.ppid <= 1 { break }
+            current = snap.ppid
+        }
+        return false
+    }
+
+    private static func hasAllowedRunnerAncestor(_ pid: pid_t, in processes: [pid_t: ProcSnapshot], allowlist: Set<String>) -> Bool {
+        var current = pid
+        var visited = Set<pid_t>()
+        while visited.insert(current).inserted, let snap = processes[current] {
+            if runners.contains(snap.comm) && isAllowed(snap.comm, allowlist: allowlist) {
+                return true
+            }
+            if snap.ppid <= 1 { break }
+            current = snap.ppid
+        }
+        return false
     }
 
     private func containerServer(socket: ListeningSocket, container: ContainerInfo, sample: ContainerSample?, startedAt: Date?,
